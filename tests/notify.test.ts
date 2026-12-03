@@ -4,7 +4,7 @@ import { loginMessage, toWhatsApp, waNumber } from "../lib/domain/notifyText";
 
 test("login notification text and filters", () => {
   const opt = { kinds: new Set(["login", "failed"]), store: "QF10", timeZone: "Asia/Jakarta" };
-  const base = { ts: "2026-11-01T02:12:00.000Z", nik: "24003475", name: "Chelsy Arrahmat", role: "viewer", event: "login", path: "", ip: "1.2.3.4", location: "Jakarta, ID", device: "iPhone · Safari" } as const;
+  const base = { ts: "2026-11-01T02:12:00.000Z", nik: "24003475", name: "Chelsy Arrahmat", role: "viewer", event: "login", path: "", ip: "1.2.3.4", location: "Jakarta, ID", device: "iPhone · Safari", deviceId: "" } as const;
   const m = loginMessage({ ...base }, opt)!;
   assert.match(m, /Login dashboard QF10/);
   assert.match(m, /Chelsy Arrahmat<\/b> \(24003475\)/);

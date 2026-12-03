@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanPath, deviceFrom, filterAccess, localDate, summarizeAccess } from "@/lib/domain/access";
+import { cleanPath, deviceFrom, deviceIdFrom, filterAccess, localDate, newDeviceId, summarizeAccess, summarizeDevices } from "@/lib/domain/access";
 import type { AccessEntry } from "@/types/access";
 
 const TZ = "Asia/Jakarta";
-const e = (ts: string, nik: string, event: AccessEntry["event"], path = "", device = ""): AccessEntry => ({ ts, nik, name: "", role: "viewer", event, path, ip: "1.1.1.1", location: "", device });
+const e = (ts: string, nik: string, event: AccessEntry["event"], path = "", device = "", deviceId = "", ip = "1.1.1.1"): AccessEntry => ({ ts, nik, name: "", role: "viewer", event, path, ip, location: "", device, deviceId });
 
 test("deviceFrom: common phones and desktops", () => {
   assert.equal(deviceFrom("Mozilla/5.0 (Linux; Android 14; SM-A556E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36"), "Android · Chrome");
@@ -82,4 +82,30 @@ test("groupByDay splits newest-first entries by WIB day", async () => {
     TZ,
   );
   assert.deepEqual(g.map((x) => [x.date, x.items.length]), [["2026-10-21", 1], ["2026-10-20", 2]]);
+});
+
+test("device code: new codes are valid, cookie parsing rejects junk", () => {
+  const a = newDeviceId();
+  assert.match(a, /^[A-Z2-9]{8}$/);
+  assert.notEqual(a, newDeviceId());
+  assert.equal(deviceIdFrom(`sd-session=xyz; sd-dev=${a}; theme=dark`), a);
+  assert.equal(deviceIdFrom(`sd-dev=${a}`), a);
+  assert.equal(deviceIdFrom("sd-dev=<script>"), "");
+  assert.equal(deviceIdFrom("my-sd-dev=K7QM2XWD"), "");
+  assert.equal(deviceIdFrom(null), "");
+});
+
+test("summarizeDevices / summarizeAccess: two iPhones of one account are two devices", () => {
+  const all = [
+    e("2026-12-03T10:00:00Z", "9", "login", "", "iPhone · Safari", "AAAAAAAA", "2.2.2.2"),
+    e("2026-12-02T10:00:00Z", "9", "login", "", "iPhone · Safari", "BBBBBBBB", "3.3.3.3"),
+    e("2026-12-01T10:00:00Z", "9", "login", "", "iPhone · Safari", "AAAAAAAA", "4.4.4.4"),
+    e("2026-12-01T09:00:00Z", "9", "login_failed", "", "iPhone · Safari", "AAAAAAAA", "4.4.4.4"),
+    e("2026-11-30T10:00:00Z", "9", "login", "", "iPhone · Safari"),
+  ];
+  const d = summarizeDevices(all);
+  assert.equal(d.length, 2);
+  assert.deepEqual([d[0].deviceId, d[0].logins, d[0].failed, d[0].ips, d[0].firstSeen], ["AAAAAAAA", 2, 1, 2, "2026-12-01T09:00:00Z"]);
+  assert.equal(d[1].deviceId, "BBBBBBBB");
+  assert.equal(summarizeAccess(all, [], TZ)[0].devices, 2);
 });
