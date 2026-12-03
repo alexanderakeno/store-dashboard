@@ -38,7 +38,7 @@ export const MASTER_TABS = {
   audit: { name: "APP_Audit", header: ["ts", "nik", "action", "detail"] },
   history: { name: "APP_History", header: ["month", "date", "brand", "division", "group", "category", "article", "description", "qty", "discount", "net", "source", "updatedAt", "updatedBy"] },
   priceHistory: { name: "APP_PriceHistory", header: ["ts", "kind", "date", "prevDate", "brand", "series", "name", "change", "oldNormal", "newNormal", "oldPromo", "newPromo", "oldCredit", "newCredit", "oldStatus", "newStatus", "by"] },
-  access: { name: "APP_Access", header: ["ts", "nik", "name", "role", "event", "path", "ip", "location", "device"] },
+  access: { name: "APP_Access", header: ["ts", "nik", "name", "role", "event", "path", "ip", "location", "device", "deviceId"] },
   records: { name: "APP_Records", header: ["kind", "date", "key", "data", "updatedAt", "updatedBy"] },
   dra: { name: "APP_DRA", header: ["part", "data", "updatedAt", "updatedBy"] },
   soh: { name: "APP_SOH", header: ["category", "article", "description", "qty", "date", "source", "updatedAt", "updatedBy", "price", "barcode"] },
@@ -681,7 +681,7 @@ export class SheetsSource implements DataSource {
   async logAccess(entries: AccessEntry[]): Promise<void> {
     if (!entries.length) return;
     const t = MASTER_TABS.access.name;
-    const rows = entries.map((e) => [e.ts, e.nik, e.name, e.role, e.event, e.path, e.ip, e.location, e.device]);
+    const rows = entries.map((e) => [e.ts, e.nik, e.name, e.role, e.event, e.path, e.ip, e.location, e.device, e.deviceId]);
     try {
       await appendRows(this.master, t, rows);
     } catch (e) {
@@ -709,10 +709,10 @@ export class SheetsSource implements DataSource {
     if (last < 2) return [];
     const first = Math.max(2, last - limit + 1);
     const out: AccessEntry[] = [];
-    for (const r of await readTab(this.master, t, `A${first}:I${last}`)) {
-      const [ts, nik, name, role, event, path, ip, location, device] = r.map((c) => normalizeText(c));
+    for (const r of await readTab(this.master, t, `A${first}:J${last}`)) {
+      const [ts, nik, name, role, event, path, ip, location, device, deviceId = ""] = r.map((c) => normalizeText(c));
       if (!ts || !ACCESS_EVENTS.includes(event as AccessEvent)) continue;
-      out.push({ ts, nik, name, role: role === "admin" || role === "viewer" ? role : "", event: event as AccessEvent, path, ip, location, device });
+      out.push({ ts, nik, name, role: role === "admin" || role === "viewer" ? role : "", event: event as AccessEvent, path, ip, location, device, deviceId: /^[A-Z2-9]{8}$/.test(deviceId) ? deviceId : "" });
     }
     return out.sort((a, b) => b.ts.localeCompare(a.ts));
   }
