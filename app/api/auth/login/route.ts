@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { recordAccess } from "@/lib/accessLog";
 import { authenticate } from "@/lib/auth/session";
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE, deviceIdFrom, newDeviceId } from "@/lib/domain/access";
 import { normalizeNik } from "@/lib/domain/normalize";
 import { clearFailures, loginBlocked, recordFailure } from "@/lib/auth/rateLimit";
 import { SESSION_COOKIE, cookieOptions, signSession } from "@/lib/auth/token";
@@ -13,6 +14,13 @@ export async function POST(req: Request) {
     const nik = String(body.nik ?? "").trim().slice(0, 32);
     const password = String(body.password ?? "").slice(0, 200);
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+    // every browser gets its own random code, so the access log can tell two devices of the same type apart
+    const known = deviceIdFrom(req.headers.get("cookie"));
+    const deviceId = known || newDeviceId();
+    const withDevice = (res: NextResponse) => {
+      if (!known) res.cookies.set(DEVICE_COOKIE, deviceId, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: DEVICE_COOKIE_MAX_AGE });
+      return res;
+    };
 
     const block = loginBlocked(ip, nik);
     if (block.blocked)
@@ -26,13 +34,13 @@ export async function POST(req: Request) {
       recordFailure(ip, nik);
       // only a plausible NIK (digits) is stored, so a failed login can't write arbitrary text to the sheet
       const failedNik = normalizeNik(nik);
-      if (failedNik) recordAccess(req, "login_failed", { nik: failedNik.slice(0, 20) });
-      return NextResponse.json({ error: "NIK atau password salah" }, { status: 401 });
+      if (failedNik) recordAccess(req, "login_failed", { nik: failedNik.slice(0, 20) }, "", deviceId);
+      return withDevice(NextResponse.json({ error: "NIK atau password salah" }, { status: 401 }));
     }
     clearFailures(ip, nik);
-    recordAccess(req, "login", session);
+    recordAccess(req, "login", session, "", deviceId);
     const res = NextResponse.json({ ok: true, role: session.role, name: session.name });
     res.cookies.set(SESSION_COOKIE, await signSession(session), cookieOptions);
-    return res;
+    return withDevice(res);
   });
 }

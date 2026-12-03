@@ -17,7 +17,7 @@ const FAILED_QUIET_MS = 10 * 60 * 1000;
 /** Message for a login / failed login, or null when that kind is switched off. */
 export function loginMessage(e: AccessEntry, opt: { kinds: Set<string>; store: string; timeZone: string }, now = Date.now()): string | null {
   const { kinds, store } = opt;
-  const where = [e.device, e.location].filter(Boolean).join(" · ");
+  const where = [e.device && e.deviceId ? `${e.device} #${e.deviceId}` : e.device, e.location].filter(Boolean).join(" · ");
   if (e.event === "login") {
     if (e.role === "admin" ? !kinds.has("admin") : !kinds.has("login")) return null;
     return [`🔐 <b>Login dashboard ${esc(store)}</b>`, `Nama: <b>${esc(e.name || "-")}</b> (${esc(e.nik)})${e.role === "admin" ? " · admin" : ""}`, `Waktu: ${esc(when(e.ts, opt.timeZone))}`, where && `Perangkat: ${esc(where)}`].filter(Boolean).join("\n");

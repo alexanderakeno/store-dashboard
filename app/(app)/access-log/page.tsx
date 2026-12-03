@@ -4,7 +4,7 @@ import { PageIntro, Panel } from "@/components/kit";
 import { ParamDate, ParamSelect } from "@/components/kit/controls";
 import { titleFor } from "@/components/shell/nav";
 import { requireAdminPage } from "@/lib/auth/session";
-import { filterAccess, groupByDay, summarizeAccess } from "@/lib/domain/access";
+import { filterAccess, groupByDay, summarizeAccess, summarizeDevices } from "@/lib/domain/access";
 import { normalizeNik } from "@/lib/domain/normalize";
 import { addDays, todayIn } from "@/lib/domain/period";
 import { timeAgo } from "@/lib/format";
@@ -64,6 +64,8 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
   const mine = nik ? period.filter((e) => e.nik === nik) : period;
   const summary = summarizeAccess(mine, nik ? accounts.filter((a) => a.nik === nik) : accounts, tz);
   const detail = filterAccess(mine, { kind, timeZone: tz });
+  const devices = summarizeDevices(mine);
+  const dateTime = (ts: string) => new Date(ts).toLocaleString("id-ID", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const days = groupByDay(detail.slice(0, SHOW_LIMIT), tz);
   const oldest = entries.length ? entries[entries.length - 1].ts : null;
 
@@ -156,6 +158,12 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
                   <b className="text-slate-900">{r.logins}</b> login
                   <br />
                   <b className="text-slate-900">{r.views}</b> hlm
+                  {r.devices > 0 && (
+                    <>
+                      <br />
+                      <b className="text-slate-900">{r.devices}</b> device
+                    </>
+                  )}
                   {r.failed > 0 && <span className="mt-0.5 block font-bold text-rose-600">{r.failed} gagal</span>}
                 </span>
               </Link>
@@ -163,6 +171,33 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
           })}
           {summary.length === 0 && <p className="text-sm text-slate-500">Belum ada akun.</p>}
         </div>
+      </Panel>
+
+      <Panel
+        title="Device"
+        desc="Setiap browser diberi kode acak saat login (mis. iPhone · Safari #K7QM2XWD). Kode berbeda = perangkat/browser berbeda. Device yang tidak Anda kenali → ganti password."
+        className="!p-4 sm:!p-5"
+      >
+        {devices.length ? (
+          <ul className="sd-log-list">
+            {devices.map((d) => (
+              <li key={`${d.nik}-${d.deviceId}`} className="flex items-start gap-3 py-2.5">
+                <span className="w-24 shrink-0 pt-px font-mono text-xs font-bold text-slate-900">#{d.deviceId}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm">
+                    {!nik && <b>{who(d.nik)} · </b>}
+                    {d.device || "Device tidak dikenal"}
+                  </span>
+                  <span className="block text-xs text-slate-500">
+                    {d.logins} login{d.failed > 0 && <span className="font-bold text-rose-600"> · {d.failed} gagal</span>} · {d.ips} IP{d.lastLocation ? ` · ${d.lastLocation.split(",")[0]}` : ""} · pertama {dateTime(d.firstSeen)} · terakhir {dateTime(d.lastSeen)}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-slate-500">Belum ada kode device pada filter ini. Kode mulai tercatat di login berikutnya.</p>
+        )}
       </Panel>
 
       <Panel
@@ -186,6 +221,7 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
                       </span>
                       <span className="block truncate text-xs text-slate-500">
                         {[e.location.split(",")[0], e.device].filter(Boolean).join(" · ") || e.ip}
+                        {e.deviceId && <span className="font-mono"> #{e.deviceId}</span>}
                         {e.ip && (e.location || e.device) && <span className="max-sm:hidden"> · {e.ip}</span>}
                       </span>
                     </span>
