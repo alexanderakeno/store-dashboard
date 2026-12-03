@@ -18,4 +18,6 @@ export interface AccessEntry {
   location: string;
   /** e.g. "Android · Chrome". */
   device: string;
+  /** Random code kept in a cookie of that browser (e.g. "K7QM2XWD"): tells two iPhones apart. Empty in rows logged before it existed. */
+  deviceId: string;
 }
