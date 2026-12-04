@@ -173,3 +173,17 @@ test("every Oppo ticket also prints at the Apple size (14,8×10,5), from its 8,5
   assert.equal(a6.length, cards.size);
   assert.ok(a6.filter((t) => t.size[0] === 85).length >= cards.size - 2); // Find X10 and one more have no 8,5×6 design
 });
+
+test("audit: MatePad SE 11\" (2026 rows) and Galaxy Tab S10 Lite templates find their price list rows", () => {
+  const rows = [
+    row('HUAWEI MATEPAD SE 11" 4/128GB 2026', 3599000),
+    row('HUAWEI MATEPAD SE 11" 8/128GB 2026', 4299000),
+    row('HUAWEI MATEPAD SE 11"', 2999000),
+    row("GALAXY TAB S10 LITE 6/128GB WIFI", 6499000, 6299000),
+    row("GALAXY TAB S10 LITE 6/128GB WIFI BUNDLING", 6999000),
+  ];
+  const tpl = (id: string) => TICKET_TEMPLATES.find((t) => t.id === id)!;
+  const names = (id: string) => tpl(id).slots.map((s) => matchRow(s, rows)?.name ?? null);
+  assert.deepEqual(names("huawei-01"), ['HUAWEI MATEPAD SE 11" 4/128GB 2026', 'HUAWEI MATEPAD SE 11" 8/128GB 2026']);
+  assert.equal(names("samsung-10")[0], "GALAXY TAB S10 LITE 6/128GB WIFI");
+});
