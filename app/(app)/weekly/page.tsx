@@ -81,7 +81,7 @@ export default async function WeeklyReportPage({ searchParams }: { searchParams:
         <ParamSelect param="a" label="Week Sebelumnya" value={prev && !prev.otherMonth ? String(prev.index) : ""} options={[...(prev && !prev.otherMonth ? [] : [{ value: "", label: prev ? `${prev.name} · ${dateShort(prev.start)}–${dateShort(prev.end)} (bulan lalu)` : "— (bulan sebelumnya)" }]), ...opts]} />
         <span className="pb-2.5 text-center text-sm font-black text-slate-400">VS</span>
         <ParamSelect param="b" label="Week Pembanding" value={String(cur.index)} options={opts} />
-        <p className="text-xs text-slate-500 sm:col-span-3">Periode Minggu–Sabtu: {prev ? `${dateShort(prev.start)} s.d. ${dateShort(aEnd < prev.start ? prev.start : aEnd)}` : "—"} vs {dateShort(cur.start)} s.d. {dateShort(cur.end < p.asOf ? cur.end : p.asOf)} <span className="sd-badge blue ml-1">AUTO</span>{running && <span className="mt-1 block">W{cur.index} masih berjalan — W{prev!.index} dihitung sampai hari yang sama agar perbandingannya adil.</span>}</p>
+        <p className="text-xs text-slate-500 sm:col-span-3">Periode Minggu–Sabtu: {prev ? `${dateShort(prev.start)} s.d. ${dateShort(aEnd < prev.start ? prev.start : aEnd)}` : "—"} vs {dateShort(cur.start)} s.d. {dateShort(cur.end < p.asOf ? cur.end : p.asOf)} <span className="sd-badge blue ml-1">AUTO</span>{running && <span className="mt-1 block">W{cur.index} masih berjalan — {prev!.name} dihitung sampai hari yang sama agar perbandingannya adil.</span>}</p>
         {need && <p className="text-xs text-amber-700 sm:col-span-3">Week sebelumnya ada di bulan lalu — pilih week lain atau daftarkan bulan sebelumnya. <NeedData /></p>}
       </section>
 
