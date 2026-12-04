@@ -3,11 +3,11 @@ import { appConfig } from "@/config/app";
 import { EmptyBlock, NeedData, Panel, Progress, SectionHead, Trend, achColor, numClass } from "@/components/kit";
 import { CopyButton, LineChart, ParamSelect, PrintButton, WhatsAppButton } from "@/components/kit/controls";
 import { PageStatus } from "@/components/layout/PageStatus";
-import { APPLE_LOBS, VAS_PROVIDERS, linesIn, lobQty, lobValue, perfCards, staffStats, timeGonePct, vasSplit } from "@/lib/domain/extra";
+import { APPLE_LOBS, VAS_PROVIDERS, linesIn, lobQty, lobValue, perfCards, staffStats, timeGonePct, vasSplit, vsLastMonth } from "@/lib/domain/extra";
 import { totals } from "@/lib/domain/kpi";
 import { sameRange } from "@/lib/domain/history";
 import { ReportBuilder } from "@/components/modules/ReportBuilder";
-import { sameMonthLastYear } from "@/lib/domain/period";
+import { prevMonth, sameMonthLastYear } from "@/lib/domain/period";
 import { shareText } from "@/lib/domain/share";
 import { homeView } from "@/lib/domain/views";
 import { dec, monthLabel, monthShort, num, pct, pctArrow, rpc, rpf } from "@/lib/format";
@@ -17,7 +17,7 @@ import { Mtm } from "./Mtm";
 import { ProductDrill } from "@/components/modules/ProductDrill";
 import { getMonthLines, type MonthSnapshot } from "@/lib/services/dashboard";
 import type { MonthEntry } from "@/lib/repositories";
-import type { SalesLine } from "@/types/domain";
+import { GROUPS, type Group, type SalesLine } from "@/types/domain";
 
 const TONES = ["blue", "violet", "violet", "green", "amber"] as const;
 
@@ -116,6 +116,11 @@ const grpCard = (key: string, label: string, x: (typeof h.groups)[number]) => ({
 const tt = h.achievement.target;
 const total = { ...pc[0], target: tt, achievementPct: tt ? (pc[0].actual * 100) / tt : null, variance: pc[0].actual - tt };
 const cards = [total, grpCard("apple", "Apple", grp.Apple), grpCard("android", "Android", grp.Android), pc[2], pc[3]];
+  // "vs last month" under each card: last month on the same dates, and last month in full
+  const lmKey = prevMonth(p.month);
+  const lmLines = (await getMonthLines(lmKey, p.months).catch(() => null))?.lines ?? null;
+  const CARD_GROUPS: Record<string, readonly Group[]> = { total: GROUPS, apple: ["Apple"], android: ["Android"], acc: ["ACC"], vas: ["VAS"] };
+  const lm = (key: string, actual: number) => vsLastMonth(lmLines, lmKey, p.asOf, CARD_GROUPS[key] ?? GROUPS, actual);
   const staff = staffStats(mtd, p.snap.target, tg, { includeChannels: true });
   const people = staff.filter((s) => !s.isChannel);
   const needPush = people.filter((s) => s.status === "Need Push");
@@ -163,6 +168,18 @@ const cards = [total, grpCard("apple", "Apple", grp.Apple), grpCard("android", "
                 <div className="flex justify-between gap-2"><span className="text-slate-500">Target {rpf(c.target)}</span><b className={c.achievementPct != null && c.achievementPct < tg ? "text-rose-600" : "text-slate-900"}>{c.achievementPct == null ? "—" : `${c.achievementPct >= tg ? "▲" : "▼"} ${pct(c.achievementPct, 0)}`}</b></div>
                 <div className="flex flex-wrap justify-between gap-x-2"><span className="font-semibold whitespace-nowrap text-blue-600">Est. {rpf(c.estimate)}{c.target > 0 && <span className="ml-1">({pct((c.estimate / c.target) * 100, 0)})</span>}</span><b className="whitespace-nowrap text-slate-900">{dec(c.points, 1).replace(",0", "")}/{c.pointsMax} pts</b></div>
                 <div className="flex justify-between gap-2"><span className="text-slate-500">Variance</span><b className={c.variance >= 0 ? "text-emerald-600" : "text-rose-600"}>{rpf(c.variance)}</b></div>
+{(() => {
+                  const v = lm(c.key, c.actual);
+                  if (!v) return null;
+                  const name = monthShort(v.month).split(" ")[0];
+                  return (
+                    <p className="text-[11.5px] leading-snug text-slate-500">
+                      vs {name} tgl 1–{v.upTo}: <b className="text-slate-700 dark:text-slate-300">{rpc(v.sameDate)}</b>
+                      {v.growth != null && <b className={`ml-1 ${v.growth >= 0 ? "text-emerald-600" : "text-rose-600"}`}>{v.growth >= 0 ? "▲" : "▼"} {pct(Math.abs(v.growth), 0)}</b>}
+                      <span className="whitespace-nowrap"> · Full {name}: <b className="text-slate-700 dark:text-slate-300">{rpc(v.full)}</b></span>
+                    </p>
+                  );
+                })()}
 {details[c.key] && <p className="pt-1 text-xs font-semibold text-blue-600">Klik untuk rincian ›</p>}
               </div>
             </article>
