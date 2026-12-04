@@ -1,4 +1,5 @@
 import type { SalesLine } from "@/types/domain";
+import { nameKey } from "./normalize";
 
 /** Which Overview popup a drill-down belongs to. */
 export type DrillGroup = "apple" | "android" | "vas";
@@ -105,4 +106,22 @@ export function typeSales(items: ArticleSale[]): TypeSale[] {
   return [...map.values()]
     .map((g) => ({ ...g, variants: g.variants.sort((x, y) => y.qty - x.qty || y.value - x.value) }))
     .sort((x, y) => y.qty - x.qty || y.value - x.value);
+}
+
+/** Which Staff Performance table a cell belongs to. */
+export type StaffTable = "grup" | "apple" | "android" | "vas";
+export const STAFF_TABLES: readonly StaffTable[] = ["grup", "apple", "android", "vas"];
+
+/**
+ * Lines behind one Staff Performance cell: the staff (`staffKey`, empty = every staff) and the
+ * column keys (one key = that column, several = the row's total). Keys match like the table does
+ * (group for "grup", focus key — Apple LOB, Android brand, VAS provider — for the others).
+ */
+export function staffCellLines(lines: SalesLine[], table: StaffTable, keys: string[], staffKey: string, keyOf: (table: StaffTable, l: SalesLine) => string | null): SalesLine[] {
+  const want = new Set(keys.map(nameKey));
+  return lines.filter((l) => {
+    if (staffKey && (l.nik ?? `name:${nameKey(l.staffName)}`) !== staffKey) return false;
+    const k = keyOf(table, l);
+    return k != null && want.has(nameKey(k));
+  });
 }
