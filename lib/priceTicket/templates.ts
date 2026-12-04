@@ -149,9 +149,23 @@ const is85x60 = (t: TicketTemplate) => t.size[0] === 85 && t.size[1] === 60;
 const is150x95 = (t: TicketTemplate) => t.size[0] === 150 && t.size[1] === 95;
 
 /** Extra printed sizes of a design that has no own design in that size: the design is shrunk/enlarged to fit, centred. */
+const OPPO_95x75: [number, number] = [95, 75];
+const OPPO_100x80: [number, number] = [100, 80];
 const EXTRA_PAPERS: Record<string, Array<[number, number]>> = {
   // Infinix Hot 70 (15×12 design) also as 10,5×6,5 cm like the other Infinix tickets
   "infinix-04": [[105, 65]],
+  // Oppo landscape sizes. The 15×12 design is used when the model has one (same shape: it fills the paper,
+  // ≤ 0,7 mm white at the sides); models with only an 8,5×6 design get it enlarged to the full width.
+  // Reno 16 series: 9,5×7,5 cm
+  "oppo-03": [OPPO_95x75], // Reno 16F 5G
+  "oppo-04": [OPPO_95x75], // Reno 16 5G
+  "oppo-33": [OPPO_95x75], // Reno 16 Pro 5G (8,5×6 design only)
+  // Find X9 Ultra & Pro: 9,5×7,5 cm
+  "oppo-02": [OPPO_95x75], // Find X9 Ultra
+  "oppo-10": [OPPO_95x75], // Find X9 Ultra + Teleconverter
+  "oppo-35": [OPPO_95x75], // Find X9 Pro (8,5×6 design only)
+  // Find N5: 10×8 cm (the 15×12 design shrunk — exactly the same shape)
+  "oppo-08": [OPPO_100x80],
 };
 const extras = (t: TicketTemplate): TicketTemplate[] =>
   (EXTRA_PAPERS[t.id] ?? []).map((paper) => ({ ...t, id: `${t.id}-${paper[0]}x${paper[1]}`, paper, variantOf: t.variantOf ?? t.id }));
@@ -169,6 +183,6 @@ export const TICKET_TEMPLATES: TicketTemplate[] = DESIGNS.flatMap((t) => {
   if (is150x95(t)) return [{ ...t, paper: PAPER_150x95 }, ...extras(t)];
   if (!is85x60(t)) return [t, ...extras(t), ...oppoA6(t)];
   const main = { ...t, paper: PAPER_85x60 };
-  if (t.brand !== "Oppo") return [main];
-  return [main, { ...t, id: `${t.id}-95x85`, paper: PAPER_OPPO_TALL, variantOf: t.variantOf ?? t.id }, ...oppoA6(t)];
+  if (t.brand !== "Oppo") return [main, ...extras(t)];
+  return [main, { ...t, id: `${t.id}-95x85`, paper: PAPER_OPPO_TALL, variantOf: t.variantOf ?? t.id }, ...extras(t), ...oppoA6(t)];
 });

@@ -397,7 +397,8 @@ export function PriceTicketApp({ tickets, listDate }: { tickets: TicketData[]; l
             {g.members.length > 1 && (
               <div className="-mt-1 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={`Ukuran ${d.tpl.name}`}>
                 <span className="text-xs font-bold text-slate-500">Ukuran:</span>
-                {g.members.map((m) => {
+                {/* sizes largest first, so every card lists them in the same order */}
+                {[...g.members].sort((a, b) => paperOf(b.tpl)[0] * paperOf(b.tpl)[1] - paperOf(a.tpl)[0] * paperOf(a.tpl)[1]).map((m) => {
                   const on = m.tpl.id === d.tpl.id;
                   return (
                     <button
