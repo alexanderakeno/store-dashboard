@@ -116,7 +116,7 @@ test("apple: MacBook Neo is matched on its price list name (MBN)", () => {
 });
 
 test("paper: 8,5×6 designs print on 8,6×6,1; Oppo also as 9,5×8,5", () => {
-  const small = TICKET_TEMPLATES.filter((t) => t.size[0] === 85 && t.size[1] === 60 && !t.id.endsWith("-148x105"));
+  const small = TICKET_TEMPLATES.filter((t) => t.size[0] === 85 && t.size[1] === 60 && !/-(148x105|95x75)$/.test(t.id));
   assert.ok(small.length > 0);
   assert.ok(small.filter((t) => !t.id.endsWith("-95x85")).every((t) => t.paper?.join("x") === "86x61"));
   const tall = TICKET_TEMPLATES.filter((t) => t.id.endsWith("-95x85"));
@@ -125,6 +125,21 @@ test("paper: 8,5×6 designs print on 8,6×6,1; Oppo also as 9,5×8,5", () => {
     assert.deepEqual([t.brand, t.paper], ["Oppo", [95, 85]]);
     assert.ok(t.variantOf && TICKET_TEMPLATES.some((x) => x.id === t.variantOf && !x.variantOf), t.id);
   }
+});
+
+test("paper: Oppo Reno 16 series & Find X9 Ultra/Pro also 9,5×7,5, Find N5 10×8 (landscape, one per model)", () => {
+  const ids = (paper: string) => TICKET_TEMPLATES.filter((t) => t.brand === "Oppo" && t.paper?.join("x") === paper).map((t) => t.name).sort();
+  assert.deepEqual(ids("95x75"), ["Find X9 Pro", "Find X9 Ultra", "Find X9 Ultra + Teleconverter", "Reno 16 5G", "Reno 16 Pro 5G", "Reno 16F 5G"]);
+  assert.deepEqual(ids("100x80"), ["Find N5"]);
+  for (const t of TICKET_TEMPLATES.filter((x) => /-(95x75|100x80)$/.test(x.id))) {
+    // the card of the model gets one extra size; the design fills the paper (≤ 5 mm white above/below or at the sides)
+    assert.ok(t.variantOf && TICKET_TEMPLATES.some((x) => x.id === t.variantOf && !x.variantOf), t.id);
+    const [pw, ph] = t.paper!;
+    const k = Math.min(pw / t.size[0], ph / t.size[1]);
+    assert.ok(pw - t.size[0] * k <= 10 && ph - t.size[1] * k <= 10, t.id);
+  }
+  // Find N5 and the Reno 16 / X9 Ultra models use their 15×12 design (same shape as 10×8, almost the same as 9,5×7,5)
+  for (const id of ["oppo-08-100x80", "oppo-04-95x75", "oppo-03-95x75", "oppo-02-95x75"]) assert.deepEqual(TICKET_TEMPLATES.find((t) => t.id === id)?.size, [150, 120], id);
 });
 
 test("paper: Motorola 15×9,5 designs print on 15×11", () => {
