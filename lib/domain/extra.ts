@@ -227,6 +227,35 @@ export function startedWeeks(month: MonthKey, asOf: ISODate, weekStart: WeekStar
   return weeksOfMonth(month, weekStart).filter((w) => w.start <= asOf);
 }
 
+/** "vs last month" for one Store Performance card: last month up to the same date, and last month in full. */
+export interface VsLastMonth {
+  month: MonthKey;
+  /** Last day of last month included in `sameDate` (1–N). */
+  upTo: number;
+  sameDate: number;
+  full: number;
+  /** Growth of this month to date vs `sameDate`, in % (null when last month had nothing). */
+  growth: number | null;
+}
+
+/**
+ * Last month's sales per card group: same dates (1 – today's day, capped at last month's length) and the
+ * full month. `actual` is this month to date. Returns null when last month has no data.
+ */
+export function vsLastMonth(prevLines: SalesLine[] | null, prev: MonthKey, asOf: ISODate, groups: readonly Group[], actual: number): VsLastMonth | null {
+  if (!prevLines?.length) return null;
+  const upTo = Math.min(Number(asOf.slice(8, 10)), daysInMonth(prev));
+  const cut = `${prev}-${String(upTo).padStart(2, "0")}`;
+  let sameDate = 0;
+  let full = 0;
+  for (const l of prevLines) {
+    if (!groups.includes(l.group)) continue;
+    full += l.amount;
+    if (l.date <= cut) sameDate += l.amount;
+  }
+  return { month: prev, upTo, sameDate, full, growth: sameDate ? ((actual - sameDate) / Math.abs(sameDate)) * 100 : null };
+}
+
 /** The week a week is compared with: `name` is "W2" in the same month, "W4 Nov" when it lies in the previous month. */
 export interface PrevWeek extends WeekRange {
   name: string;

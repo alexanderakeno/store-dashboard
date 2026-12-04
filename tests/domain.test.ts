@@ -234,3 +234,13 @@ test("prevWeekOf: week 1 compares with the same days one week earlier (last mont
   assert.deepEqual([w2.name, w2.otherMonth], ["W1", false]);
   assert.equal(prevWeekOf(dec[2], null), null);
 });
+
+test("vsLastMonth: same dates and full month, capped at last month's length", async () => {
+  const { vsLastMonth } = await import("@/lib/domain/extra");
+  const l = (date: string, group: string, amount: number) => ({ date, group, amount }) as never;
+  const prev = [l("2026-11-01", "Apple", 100), l("2026-11-03", "Apple", 50), l("2026-11-04", "Apple", 30), l("2026-11-02", "VAS", 7), l("2026-11-30", "Android", 20)];
+  const v = vsLastMonth(prev, "2026-11", "2026-12-03", ["Apple"], 300)!;
+  assert.deepEqual([v.upTo, v.sameDate, v.full, v.growth], [3, 150, 180, 100]);
+  assert.equal(vsLastMonth(prev, "2026-11", "2026-12-31", ["Apple", "Android", "VAS"], 0)!.upTo, 30);
+  assert.equal(vsLastMonth([], "2026-11", "2026-12-03", ["Apple"], 1), null);
+});
