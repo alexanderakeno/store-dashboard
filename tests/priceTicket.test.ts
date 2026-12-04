@@ -53,7 +53,7 @@ test("splitPrice", () => {
 });
 
 test("templates: slots inside the frame, glyphs for every digit", () => {
-  assert.equal(TICKET_TEMPLATES.filter((t) => t.brand === "Xiaomi").length, 21);
+  assert.equal(TICKET_TEMPLATES.filter((t) => t.brand === "Xiaomi").length, 27);
   assert.equal(new Set(TICKET_TEMPLATES.map((t) => t.id)).size, TICKET_TEMPLATES.length);
   for (const t of [...TICKET_TEMPLATES, ...APPLE_TEMPLATES]) {
     // a design without a price (e.g. "Coming Soon") is printed as it is and says so in its note
@@ -127,19 +127,19 @@ test("paper: 8,5×6 designs print on 8,6×6,1; Oppo also as 9,5×8,5", () => {
   }
 });
 
-test("paper: Oppo Reno 16 series & Find X9 Ultra/Pro also 9,5×7,5, Find N5 10×8 (landscape, one per model)", () => {
-  const ids = (paper: string) => TICKET_TEMPLATES.filter((t) => t.brand === "Oppo" && t.paper?.join("x") === paper).map((t) => t.name).sort();
-  assert.deepEqual(ids("95x75"), ["Find X9 Pro", "Find X9 Ultra", "Find X9 Ultra + Teleconverter", "Reno 16 5G", "Reno 16 Pro 5G", "Reno 16F 5G"]);
-  assert.deepEqual(ids("100x80"), ["Find N5"]);
-  for (const t of TICKET_TEMPLATES.filter((x) => /-(95x75|100x80)$/.test(x.id))) {
-    // the card of the model gets one extra size; the design fills the paper (≤ 5 mm white above/below or at the sides)
+test("paper: Oppo 10×8 designs; Reno 16 series & Find X9 Ultra/Pro also 9,5×7,5 (landscape, one per model)", () => {
+  const oppo = TICKET_TEMPLATES.filter((t) => t.brand === "Oppo");
+  assert.deepEqual(oppo.filter((t) => t.size.join("x") === "100x80" && !t.paper).map((t) => t.name).sort(), ["Find N5", "Find X10", "Find X9 Pro", "Find X9 Ultra", "Reno 16 5G", "Reno 16F 5G"]);
+  assert.deepEqual(oppo.filter((t) => t.paper?.join("x") === "95x75").map((t) => t.name).sort(), ["Find X9 Pro", "Find X9 Ultra", "Find X9 Ultra + Teleconverter", "Reno 16 5G", "Reno 16 Pro 5G", "Reno 16F 5G"]);
+  for (const t of oppo.filter((x) => x.paper?.join("x") === "95x75")) {
+    // one extra size on the model's card; the design fills the paper (≤ 5 mm white above/below or at the sides)
     assert.ok(t.variantOf && TICKET_TEMPLATES.some((x) => x.id === t.variantOf && !x.variantOf), t.id);
     const [pw, ph] = t.paper!;
     const k = Math.min(pw / t.size[0], ph / t.size[1]);
     assert.ok(pw - t.size[0] * k <= 10 && ph - t.size[1] * k <= 10, t.id);
   }
-  // Find N5 and the Reno 16 / X9 Ultra models use their 15×12 design (same shape as 10×8, almost the same as 9,5×7,5)
-  for (const id of ["oppo-08-100x80", "oppo-04-95x75", "oppo-03-95x75", "oppo-02-95x75"]) assert.deepEqual(TICKET_TEMPLATES.find((t) => t.id === id)?.size, [150, 120], id);
+  // the 9,5×7,5 of Reno 16 / 16F and Find X9 Ultra / Pro comes from their 10×8 design
+  for (const id of ["oppo-36-95x75", "oppo-37-95x75", "oppo-40-95x75", "oppo-41-95x75"]) assert.deepEqual(TICKET_TEMPLATES.find((t) => t.id === id)?.size, [100, 80], id);
 });
 
 test("paper: Motorola 15×9,5 designs print on 15×11", () => {
@@ -171,5 +171,5 @@ test("every Oppo ticket also prints at the Apple size (14,8×10,5), from its 8,5
   const cards = new Set(oppo.map((t) => t.variantOf ?? t.id));
   const a6 = oppo.filter((t) => t.paper?.[0] === 148 && t.paper?.[1] === 105);
   assert.equal(a6.length, cards.size);
-  assert.ok(a6.filter((t) => t.size[0] === 85).length >= cards.size - 1);
+  assert.ok(a6.filter((t) => t.size[0] === 85).length >= cards.size - 2); // Find X10 and one more have no 8,5×6 design
 });
