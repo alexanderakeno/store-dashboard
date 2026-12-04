@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { articleSales, drillLines } from "@/lib/domain/drill";
+import { articleSales, drillLines, staffCellLines } from "@/lib/domain/drill";
 import type { SalesLine } from "@/types/domain";
 
 const line = (p: Partial<SalesLine>): SalesLine =>
@@ -59,4 +59,18 @@ test("typeSales: colours of one type are summed, best-selling type first", async
   const r = typeSales([a("IPHONE 18 PRO MAX 256GB BURGUN", 25), a("IPHONE 18 PRO 256GB BURGUNDY", 18), a("IPHONE 18 PRO 256GB GLACIER", 6), a("IPHONE 18 PRO MAX 256GB GLACIE", 7)]);
   assert.deepEqual(r.map((t) => [t.type, t.qty, t.variants.length]), [["IPHONE 18 PRO MAX 256GB", 32, 2], ["IPHONE 18 PRO 256GB", 24, 2]]);
   assert.deepEqual(r[0].variants.map((v) => v.color), ["BURGUN", "GLACIE"]);
+});
+
+test("staffCellLines: one staff × one column, row total = several columns, empty staff = everyone", () => {
+  const ls = [
+    line({ nik: "1", lob: "iPad", article: "IPAD AIR" }),
+    line({ nik: "1", lob: "iPhone" }),
+    line({ nik: "2", lob: "iPad" }),
+    line({ nik: null, staffName: "Sarah  Savitri", lob: "iPad" }),
+  ];
+  const keyOf = (_t: string, l: SalesLine) => l.lob;
+  assert.deepEqual(staffCellLines(ls, "apple", ["iPad"], "1", keyOf).map((l) => l.article), ["IPAD AIR"]);
+  assert.equal(staffCellLines(ls, "apple", ["ipad", "iPhone"], "1", keyOf).length, 2);
+  assert.equal(staffCellLines(ls, "apple", ["iPad"], "", keyOf).length, 3);
+  assert.equal(staffCellLines(ls, "apple", ["iPad"], "name:sarah savitri", keyOf).length, 1);
 });

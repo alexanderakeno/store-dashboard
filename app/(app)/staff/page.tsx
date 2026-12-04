@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageIntro, Panel, Progress, achColor } from "@/components/kit";
 import { JumpChips } from "@/components/modules/JumpChips";
+import { StaffDrill } from "@/components/modules/StaffDrill";
+import type { StaffTable } from "@/lib/domain/drill";
 import { ParamDate, ParamSelect } from "@/components/kit/controls";
 import { PageStatus } from "@/components/layout/PageStatus";
 import { APPLE_LOBS, VAS_PROVIDERS, clampRange, linesByStaff, linesIn, lobQty, staffStats, timeGonePct } from "@/lib/domain/extra";
@@ -13,6 +15,8 @@ import { dec, monthLabel, num, pct, rpc, rpf } from "@/lib/format";
 import { loadPage, type SearchParams } from "@/lib/page";
 import { withQuery } from "@/lib/qs";
 import { GROUPS, type Group, type SalesLine } from "@/types/domain";
+
+type Drill = { table: StaffTable; base: string; all: string };
 
 export default async function StaffPage({ searchParams }: { searchParams: SearchParams }) {
   const p = await loadPage(searchParams);
@@ -33,6 +37,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Search
   const onTrack = (teamAch ?? 0) >= tg;
 const teamGapTg = team.sales - (teamTarget * tg) / 100;
   const byKey = linesByStaff(ls);
+  // cell popups (StaffDrill) ask /api/staff-detail for the same period and staff filter
+  const qs = new URLSearchParams({ m: p.month, d: p.asOf, ...(range ? { from, to } : {}) }).toString();
+  const drill = (table: StaffTable): Drill => ({ table, base: qs, all: pick });
 
   // Detail per salesperson × item (Apple LOB · Android brand · VAS provider), same keys as Target Fokus;
   // staff target per item comes from that group's section of Target Store
@@ -189,10 +196,10 @@ const teamGapTg = team.sales - (teamTarget * tg) / 100;
         <p className="mt-3 text-xs text-slate-500">Pace: On Track bila achievement ≥ time gone ({pct(tg)}). Gap = target − achievement. Jabatan staff (Cashier / Sales Assistant) butuh master staff — <b>Need Data</b>.</p>
       </Panel>
 
-      <BreakdownPanel id="tabel-grup" title="Achievement per Grup" desc="Actual vs target staff per grup (Apple · Android · ACC · VAS)." data={groupTable} tg={tg} range={range} totalLabel="Total" />
-      <BreakdownPanel id="tabel-apple" title="Achievement Apple" desc={`Value & qty Apple per salesperson per LOB${range ? ` (${from} s/d ${to}, target dipro-rata)` : ""}. Persen = achievement vs target staff per LOB dari Target Store.`} data={appleTable} tg={tg} range={range} note="AirPods dihitung di ACC — ditampilkan, tapi tidak masuk Total Apple." totalLabel="Total Apple" />
-      <BreakdownPanel id="tabel-android" title="Detail Pencapaian Android" desc={`Value & qty Android per salesperson per brand${range ? ` (${from} s/d ${to}, target dipro-rata)` : ""}. Persen = achievement vs target staff per brand dari Target Store.`} data={androidTable} tg={tg} range={range} totalLabel="Total Android" />
-      <BreakdownPanel id="tabel-vas" title="Pencapaian VAS" desc={`Value & qty VAS per salesperson per provider${range ? ` (${from} s/d ${to}, target dipro-rata)` : ""}. Persen = achievement vs target staff per provider dari Target Store.`} data={vasTable} tg={tg} range={range} totalLabel="Total VAS" />
+      <BreakdownPanel id="tabel-grup" title="Achievement per Grup" desc="Actual vs target staff per grup (Apple · Android · ACC · VAS)." data={groupTable} drill={drill("grup")} tg={tg} range={range} totalLabel="Total" />
+      <BreakdownPanel id="tabel-apple" title="Achievement Apple" desc={`Value & qty Apple per salesperson per LOB${range ? ` (${from} s/d ${to}, target dipro-rata)` : ""}. Persen = achievement vs target staff per LOB dari Target Store.`} data={appleTable} drill={drill("apple")} tg={tg} range={range} note="AirPods dihitung di ACC — ditampilkan, tapi tidak masuk Total Apple." totalLabel="Total Apple" />
+      <BreakdownPanel id="tabel-android" title="Detail Pencapaian Android" desc={`Value & qty Android per salesperson per brand${range ? ` (${from} s/d ${to}, target dipro-rata)` : ""}. Persen = achievement vs target staff per brand dari Target Store.`} data={androidTable} drill={drill("android")} tg={tg} range={range} totalLabel="Total Android" />
+      <BreakdownPanel id="tabel-vas" title="Pencapaian VAS" desc={`Value & qty VAS per salesperson per provider${range ? ` (${from} s/d ${to}, target dipro-rata)` : ""}. Persen = achievement vs target staff per provider dari Target Store.`} data={vasTable} drill={drill("vas")} tg={tg} range={range} totalLabel="Total VAS" />
 
       <Panel id="tabel-lob" title="Achievement by LOB (Qty)" desc="Unit terjual per staff · Apple per LOB dan Android per brand.">
         {/* phone: one row per staff, Apple and Android on their own lines */}
@@ -269,7 +276,34 @@ interface Breakdown {
 }
 
 /** Salesperson × item table: value, unit and % of the staff target for each item, plus the group total. */
-function BreakdownPanel({ id, title, desc, data, tg, range, note, totalLabel }: { id: string; title: string; desc: string; data: Breakdown; tg: number; range: boolean; note?: string; totalLabel: string }) {
+function BreakdownPanel({ id, title, desc, data, drill, tg, range, note, totalLabel }: { id: string; title: string; desc: string; data: Breakdown; drill: Drill; tg: number; range: boolean; note?: string; totalLabel: string }) {
+  // every cell with a sale opens a popup listing what was sold (ri -1 = TOTAL row, ci = cols.length = row total)
+  const pops: React.ReactNode[] = [];
+  const made = new Set<string>();
+  const totalKeys = data.cols.filter((c) => c.inTotal !== false).map((c) => c.key);
+  // a plain function (not a component) so every popup is registered before {pops} is rendered
+  const pop = (ri: number, ci: number, c: Cell, children: React.ReactNode, className = "") => {
+    if (!c.value && !c.qty) return <>{children}</>;
+    const pid = `${id}-d-${ri}-${ci}`;
+    const row = ri < 0 ? null : data.body[ri];
+    const total = ci >= data.cols.length;
+    const keys = total ? totalKeys : [data.cols[ci].key];
+    const q = new URLSearchParams(drill.base);
+    q.set("t", drill.table);
+    q.set("s", row ? row.r.key : drill.all);
+    for (const k of keys) q.append("k", k);
+    const label = total ? (drill.table === "grup" ? "semua kategori" : title.replace(/^(Detail |Achievement |Pencapaian )/i, "")) : data.cols[ci].label;
+    // the phone card and the desktop table share one popup per cell
+    if (!made.has(pid)) {
+      made.add(pid);
+      pops.push(<StaffDrill key={pid} id={pid} who={row ? row.r.name : "Semua staff"} label={label} value={c.value} qty={c.qty} target={c.target} tg={tg} query={q.toString()} multi={!row} flat={drill.table === "vas" || (!total && drill.table === "grup" && keys[0] === "VAS")} />);
+    }
+    return (
+      <button type="button" popoverTarget={pid} className={`-m-1 rounded-lg p-1 text-right hover:bg-blue-50 dark:hover:bg-blue-950/40 ${className}`} aria-label={`Rincian penjualan ${label}${row ? ` ${row.r.name}` : ""}`}>
+        {children}
+      </button>
+    );
+  };
   const tone = (c: Cell) => ((c.value / c.target) * 100 >= tg ? "text-emerald-600" : "text-rose-600");
   const Value = ({ c, strong, foot }: { c: Cell; strong?: boolean; foot?: boolean }) => (
     <>
@@ -282,24 +316,24 @@ function BreakdownPanel({ id, title, desc, data, tg, range, note, totalLabel }: 
     <Panel id={id} title={title} desc={desc}>
       {/* phone: one card per staff — items listed vertically, empty items hidden */}
       <div className="space-y-3 md:hidden">
-        {[...data.body.map((b) => ({ key: b.r.key, name: b.r.name, cells: b.cells, total: b.total })), { key: "__total", name: "TOTAL", cells: data.foot, total: data.total }].map((b) => (
+        {[...data.body.map((b, ri) => ({ ri, key: b.r.key, name: b.r.name, cells: b.cells, total: b.total })), { ri: -1, key: "__total", name: "TOTAL", cells: data.foot, total: data.total }].map((b) => (
           <div key={b.key} className={`rounded-2xl border p-3 ${b.key === "__total" ? "border-slate-300 bg-slate-50 dark:border-slate-600 dark:bg-slate-800/50" : "border-slate-200 dark:border-slate-700"}`}>
             <div className="flex items-start justify-between gap-2">
               <p className="font-bold text-slate-950">{b.name}</p>
-              <div className="text-right">
+              {pop(b.ri, data.cols.length, b.total, <>
                 <p className="font-black text-slate-950">{rpf(b.total.value)}</p>
                 <p className="text-xs text-slate-400">{num(b.total.qty)} unit{b.total.target > 0 && <> · <span className={`font-semibold ${tone(b.total)}`}>{pct((b.total.value / b.total.target) * 100, 0)}</span> dari {rpc(b.total.target)}</>}</p>
-              </div>
+              </>, "block")}
             </div>
             <ul className="mt-2 space-y-1 border-t border-dashed border-slate-200 pt-2 text-sm dark:border-slate-700">
-              {b.cells.map((c, i) => ({ c, label: data.cols[i].label })).filter(({ c }) => c.value !== 0 || c.qty !== 0 || c.target > 0).map(({ c, label }) => (
+              {b.cells.map((c, i) => ({ c, i, label: data.cols[i].label })).filter(({ c }) => c.value !== 0 || c.qty !== 0 || c.target > 0).map(({ c, i, label }) => (
                 <li key={c.key} className="flex items-baseline justify-between gap-2">
                   <span className="text-slate-600 dark:text-slate-300">{label}</span>
-                  <span className="text-right">
+                  {pop(b.ri, i, c, <>
                     <b className="text-slate-950">{rpf(c.value)}</b>
                     <span className="ml-1 text-xs text-slate-400">{num(c.qty)}u</span>
                     {c.target > 0 && <span className={`ml-1 text-xs font-semibold ${tone(c)}`}>{pct((c.value / c.target) * 100, 0)}</span>}
-                  </span>
+                  </>)}
                 </li>
               ))}
               {!b.cells.some((c) => c.value !== 0 || c.qty !== 0 || c.target > 0) && <li className="text-xs text-slate-400">Belum ada penjualan.</li>}
@@ -317,27 +351,28 @@ function BreakdownPanel({ id, title, desc, data, tg, range, note, totalLabel }: 
             </tr>
           </thead>
           <tbody>
-            {data.body.map(({ r, cells, total }) => (
+            {data.body.map(({ r, cells, total }, ri) => (
               <tr key={r.key}>
                 <td className="font-bold">{r.name}</td>
-                {cells.map((c) => <td key={c.key} className="n"><Value c={c} /></td>)}
-                <td className="n font-black"><Value c={total} strong /></td>
+                {cells.map((c, ci) => <td key={c.key} className="n">{pop(ri, ci, c, <><Value c={c} /></>)}</td>)}
+                <td className="n font-black">{pop(ri, data.cols.length, total, <><Value c={total} strong /></>)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <td>TOTAL</td>
-              {data.foot.map((c) => <td key={c.key} className="n"><Value c={c} foot /></td>)}
-              <td className="n"><Value c={data.total} foot strong /></td>
+              {data.foot.map((c, ci) => <td key={c.key} className="n">{pop(-1, ci, c, <><Value c={c} foot /></>)}</td>)}
+              <td className="n">{pop(-1, data.cols.length, data.total, <><Value c={data.total} foot strong /></>)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
       <p className="mt-3 text-xs text-slate-500">
-        Hijau bila achievement ≥ {range ? "100%" : `time gone (${pct(tg)})`}. {note ? `${note} ` : ""}
+        Klik angka untuk melihat produk yang terjual. Hijau bila achievement ≥ {range ? "100%" : `time gone (${pct(tg)})`}. {note ? `${note} ` : ""}
         {data.hasTarget ? "" : "Target per item belum terbaca dari tab Target Store — hanya actual yang ditampilkan."}
       </p>
+      {pops}
     </Panel>
   );
 }
