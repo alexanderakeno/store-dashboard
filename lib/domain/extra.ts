@@ -5,7 +5,7 @@
 import { GROUPS, type Group, type ISODate, type MonthKey, type SalesLine, type StoreTarget, type Totals } from "@/types/domain";
 import { byStaff, totals, type StaffRow } from "./kpi";
 import { displayName, nameKey } from "./normalize";
-import { daysInMonth, eachDay, monthStart, weeksOfMonth, type WeekRange, type WeekStart } from "./period";
+import { addDays, daysInMonth, eachDay, monthOf, monthStart, weeksOfMonth, type WeekRange, type WeekStart } from "./period";
 import { conversion, type HomeView, type MonthInput } from "./views";
 
 export const APPLE_LOBS = ["iPhone", "Mac", "iPad", "Apple Watch", "AirPods"] as const;
@@ -225,6 +225,29 @@ export function typeQty(lines: SalesLine[]): Array<{ type: string; lob: string; 
 /** Weeks of the month that have started by asOf. */
 export function startedWeeks(month: MonthKey, asOf: ISODate, weekStart: WeekStart = 0): WeekRange[] {
   return weeksOfMonth(month, weekStart).filter((w) => w.start <= asOf);
+}
+
+/** The week a week is compared with: `name` is "W2" in the same month, "W4 Nov" when it lies in the previous month. */
+export interface PrevWeek extends WeekRange {
+  name: string;
+  otherMonth: boolean;
+}
+
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/**
+ * The week before `cur`. Inside the month that is the previous week of the month. Week 1 has none,
+ * so it is compared with the same days one week earlier (in the previous month): Tue 1 – Sat 5 Dec
+ * vs Tue 24 – Sat 28 Nov. The page loads those days from the previous month's data.
+ */
+export function prevWeekOf(cur: WeekRange, sameMonth: WeekRange | null, weekStart: WeekStart = 0): PrevWeek | null {
+  if (sameMonth) return { ...sameMonth, name: `W${sameMonth.index}`, otherMonth: false };
+  if (cur.index !== 1) return null;
+  const start = addDays(cur.start, -7);
+  const end = addDays(cur.end, -7);
+  const m = monthOf(start);
+  const w = weeksOfMonth(m, weekStart).find((x) => start >= x.start && start <= x.end);
+  return { index: 0, label: "Week lalu", start, end, name: `W${w?.index ?? "-"} ${MONTH_SHORT[Number(m.slice(5, 7)) - 1]}`, otherMonth: true };
 }
 
 export function clampRange(month: MonthKey, asOf: ISODate, from?: string, to?: string): { from: ISODate; to: ISODate } {

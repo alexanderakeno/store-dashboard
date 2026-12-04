@@ -5,13 +5,14 @@ import { NeedData, PageIntro, Panel, Progress, Trend, achColor } from "@/compone
 import { PrintButton, WhatsAppButton } from "@/components/kit/controls";
 import { PageStatus } from "@/components/layout/PageStatus";
 import { appConfig } from "@/config/app";
-import { lobBreakdown, productType, rangeConversion, startedWeeks } from "@/lib/domain/extra";
+import { lobBreakdown, prevWeekOf, productType, rangeConversion, startedWeeks } from "@/lib/domain/extra";
 import { Grid } from "@/components/kit/FitGrid";
 import { LobCompare } from "@/components/modules/LobCompare";
 import { WeekStartToggle } from "@/components/modules/WeekStartToggle";
 import { byStaff, totals } from "@/lib/domain/kpi";
 import { displayName } from "@/lib/domain/normalize";
-import { addDays, daysInMonth, daysToWeekEnd, eachDay, type WeekStart } from "@/lib/domain/period";
+import { addDays, daysInMonth, daysToWeekEnd, eachDay, prevMonth, type WeekStart } from "@/lib/domain/period";
+import { getMonthLines } from "@/lib/services/dashboard";
 import { dayName, dec, monthLabel, num, pct, rp, rpc, rpf } from "@/lib/format";
 import { loadPage, type SearchParams } from "@/lib/page";
 import { withQuery } from "@/lib/qs";
@@ -38,10 +39,14 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
   const wsLabel = ws ? "Senin–Minggu" : "Minggu–Sabtu";
   const weeks = startedWeeks(p.month, p.asOf, ws);
   const cur = weeks.find((w) => String(w.index) === p.q.w) ?? weeks.find((w) => w.start <= p.asOf && p.asOf <= w.end) ?? weeks[weeks.length - 1];
-  const prev = weeks.find((w) => w.index === cur.index - 1) ?? null;
+  // week 1 is compared with the same days of the week before, taken from last month's data
+  const pw = prevWeekOf(cur, weeks.find((w) => w.index === cur.index - 1) ?? null, ws);
+  const before = pw?.otherMonth ? ((await getMonthLines(prevMonth(p.month)).catch(() => null))?.lines ?? []) : [];
+  const prev = pw?.otherMonth && !before.length ? null : pw;
+  const allLines = before.length ? [...before, ...s.lines] : s.lines;
 
   const upTo = (end: string) => (end < p.asOf ? end : p.asOf);
-  const linesOf = (w: { start: string; end: string }) => s.lines.filter((l) => l.date >= w.start && l.date <= upTo(w.end));
+  const linesOf = (w: { start: string; end: string }) => allLines.filter((l) => l.date >= w.start && l.date <= upTo(w.end));
   const tgtOf = (w: { start: string; end: string }, total = s.target?.total ?? 0) => (total / dim) * eachDay(w.start, w.end).length;
 
   const B = linesOf(cur);
@@ -107,7 +112,7 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
     "*SALES WEEK*",
     `Sales: ${rp(tb.sales)}`,
     `Target: ${rp(target)} (${pct(ach, 0)})`,
-    ...(growth == null ? [] : [`vs W${prev!.index}${running ? " (hari yg sama)" : ""}: ${growth >= 0 ? "+" : ""}${pct(growth)}`]),
+    ...(growth == null ? [] : [`vs ${prev!.name}${running ? " (hari yg sama)" : ""}: ${growth >= 0 ? "+" : ""}${pct(growth)}`]),
     "",
     "*PER GRUP*",
     ...GROUPS.map((g) => {
@@ -159,9 +164,9 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
           <p className="mt-1 text-[11px] text-slate-500"><b className="text-slate-800 dark:text-slate-100">{pct(ach)}</b> · time gone {pct(tg, 0)}</p>
         </article>
         <article className="sd-block-card p-3.5 sm:p-5" data-tone="violet">
-          <p className="text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">vs {prev ? `W${prev.index}` : "week lalu"}</p>
+          <p className="text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">vs {prev ? prev.name : "week lalu"}</p>
           <p className="mt-2 text-xl font-black">{growth == null ? "—" : <Trend value={growth} digits={1} />}</p>
-          <p className="text-[11px] font-bold text-slate-500 sm:text-xs">{ta ? `${rpf(ta.sales)} di W${prev!.index}` : prev ? "Tidak ada hari pembanding" : "Week pertama bulan ini"}</p>
+          <p className="text-[11px] font-bold text-slate-500 sm:text-xs">{ta ? `${rpf(ta.sales)} di ${prev!.name}` : prev?.otherMonth ? "Data bulan lalu belum ada" : prev ? "Tidak ada hari pembanding" : "Week pertama bulan ini"}</p>
           {running && ta && <p className="mt-1 text-[11px] text-slate-400">Hari yang sama ({span(cur.start, p.asOf)} vs {span(prev!.start, prevCut!)}).</p>}
         </article>
         <article className="sd-block-card p-3.5 sm:p-5" data-tone="green">
@@ -226,7 +231,7 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
       </Panel>
 
       <Panel
-        title={`Comparison per LOB · W${cur.index} vs ${prev ? `W${prev.index}` : "week lalu"}`}
+        title={`Comparison per LOB · W${cur.index} vs ${prev ? prev.name : "week lalu"}`}
         desc={prev ? `This week ${span(cur.start, upTo(cur.end))} vs last week ${span(prev.start, cmpEnd)}. Apple per LOB (AirPods termasuk Apple), Android per brand, ACC tanpa AirPods.` : "Week pertama bulan ini — belum ada week sebelumnya di bulan yang sama."}
         right={running && prev ? (
           <div className="flex flex-wrap gap-1.5">
@@ -236,7 +241,7 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
           </div>
         ) : undefined}
       >
-        <LobCompare b={lobB} a={lobA} wb={`W${cur.index}`} wa={prev ? `W${prev.index}` : "Lalu"} linesB={B} linesA={linesA} scope="wlob" />
+        <LobCompare b={lobB} a={lobA} wb={`W${cur.index}`} wa={prev ? prev.name : "Lalu"} linesB={B} linesA={linesA} scope="wlob" />
       </Panel>
 
       <div className="grid gap-5 lg:grid-cols-2">

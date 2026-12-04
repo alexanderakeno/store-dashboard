@@ -221,3 +221,16 @@ test("sheet error cells (#REF!) are not staff or products", async () => {
   assert.ok(after.sales.every((l) => !l.staffName.startsWith("#")));
   assert.ok(after.warnings.some((w) => w.includes("#REF!")));
 });
+
+test("prevWeekOf: week 1 compares with the same days one week earlier (last month)", async () => {
+  const { prevWeekOf } = await import("@/lib/domain/extra");
+  const { weeksOfMonth } = await import("@/lib/domain/period");
+  const dec = weeksOfMonth("2026-12");
+  const p = prevWeekOf(dec[0], null)!;
+  assert.deepEqual([p.start, p.end, p.name, p.otherMonth], ["2026-11-24", "2026-11-28", "W4 Nov", true]);
+  const mon = prevWeekOf(weeksOfMonth("2026-12", 1)[0], null, 1)!;
+  assert.deepEqual([mon.start, mon.end, mon.name], ["2026-11-24", "2026-11-29", "W5 Nov"]);
+  const w2 = prevWeekOf(dec[1], dec[0])!;
+  assert.deepEqual([w2.name, w2.otherMonth], ["W1", false]);
+  assert.equal(prevWeekOf(dec[2], null), null);
+});

@@ -2,9 +2,10 @@ import { NeedData, PageIntro, Panel, Progress, Trend, achColor } from "@/compone
 import { ParamSelect, PrintButton } from "@/components/kit/controls";
 import { MobileGrid, type MobileRow } from "@/components/kit/MobileGrid";
 import { PageStatus } from "@/components/layout/PageStatus";
-import { APPLE_LOBS, VAS_PROVIDERS, deviceOf, typeQty, vasSplit } from "@/lib/domain/extra";
+import { APPLE_LOBS, VAS_PROVIDERS, deviceOf, prevWeekOf, typeQty, vasSplit } from "@/lib/domain/extra";
 import { totals } from "@/lib/domain/kpi";
-import { addDays, daysInMonth, eachDay, weeksOfMonth } from "@/lib/domain/period";
+import { addDays, daysInMonth, eachDay, prevMonth, weeksOfMonth } from "@/lib/domain/period";
+import { getMonthLines } from "@/lib/services/dashboard";
 import { dateShort, num, pct, rpc, rpf } from "@/lib/format";
 import { loadPage, type SearchParams } from "@/lib/page";
 import { GROUPS, type SalesLine } from "@/types/domain";
@@ -18,8 +19,12 @@ export default async function WeeklyReportPage({ searchParams }: { searchParams:
   const weeks = weeksOfMonth(p.month).filter((w) => w.start <= p.asOf);
   const cur = weeks.find((w) => String(w.index) === p.q.b) ?? weeks[weeks.length - 1];
   const prevDefault = weeks.find((w) => w.index === cur.index - 1);
-  const prev = weeks.find((w) => String(w.index) === p.q.a) ?? prevDefault ?? null;
-  const linesOf = (w: { start: string; end: string } | null) => (w ? s.lines.filter((l) => l.date >= w.start && l.date <= w.end && l.date <= p.asOf) : []);
+  // week 1: compared with the same days one week earlier, from last month's data
+  const pw = prevWeekOf(cur, weeks.find((w) => String(w.index) === p.q.a) ?? prevDefault ?? null);
+  const before = pw?.otherMonth ? ((await getMonthLines(prevMonth(p.month)).catch(() => null))?.lines ?? []) : [];
+  const prev = pw?.otherMonth && !before.length ? null : pw;
+  const allLines = before.length ? [...before, ...s.lines] : s.lines;
+  const linesOf = (w: { start: string; end: string } | null) => (w ? allLines.filter((l) => l.date >= w.start && l.date <= w.end && l.date <= p.asOf) : []);
   // while the compared week is still running, the earlier week is cut to the same weekday (like-for-like)
   const running = cur.end > p.asOf && !!prev && prev.index < cur.index;
   const aEnd = prev ? (running ? addDays(prev.end, -(6 - new Date(`${p.asOf}T00:00:00Z`).getUTCDay())) : prev.end) : "";
@@ -55,7 +60,7 @@ export default async function WeeklyReportPage({ searchParams }: { searchParams:
     </tr>
   );
   // phones: one grid per table — W-prev and W-cur as "qty / value", then the value growth
-  const wcols = [{ label: "" }, { label: `W${prev?.index ?? "-"}`, w: "4.2rem" }, { label: `W${cur.index}`, w: "4.2rem" }, { label: "Δ Value", w: "3.2rem" }];
+  const wcols = [{ label: "" }, { label: prev?.name ?? "W-", w: "4.2rem" }, { label: `W${cur.index}`, w: "4.2rem" }, { label: "Δ Value", w: "3.2rem" }];
   const qv = (q: number, v: number, dim = false) => (
     <span className="leading-tight"><b className={`block ${dim ? "text-slate-400" : ""}`}>{num(q)}</b><span className="text-[10.5px] text-slate-500">{rpc(v)}</span></span>
   );
@@ -66,14 +71,14 @@ export default async function WeeklyReportPage({ searchParams }: { searchParams:
     ...extra,
   });
   const Head = ({ first, extra }: { first: string; extra?: string }) => (
-    <thead><tr><th>{first}</th>{extra && <th>{extra}</th>}<th className="n">W{prev?.index ?? "-"} Qty</th><th className="n">W{prev?.index ?? "-"} Amount</th><th className="n">W{cur.index} Qty</th><th className="n">W{cur.index} Amount</th><th className="n">Qty %</th><th className="n">Amount %</th></tr></thead>
+    <thead><tr><th>{first}</th>{extra && <th>{extra}</th>}<th className="n">{prev?.name ?? "W-"} Qty</th><th className="n">{prev?.name ?? "W-"} Amount</th><th className="n">W{cur.index} Qty</th><th className="n">W{cur.index} Amount</th><th className="n">Qty %</th><th className="n">Amount %</th></tr></thead>
   );
 
   return (
     <div className="sd-content">
       <PageIntro title="Weekly Report" desc="Default mengikuti dua week terbaru, tetapi histori week tetap dapat dipilih." actions={<PrintButton label="Unduh" />} />
       <section className="sd-panel grid items-end gap-3 p-5 sm:grid-cols-[1fr_auto_1fr]">
-        <ParamSelect param="a" label="Week Sebelumnya" value={prev ? String(prev.index) : ""} options={[...(prev ? [] : [{ value: "", label: "— (bulan sebelumnya)" }]), ...opts]} />
+        <ParamSelect param="a" label="Week Sebelumnya" value={prev && !prev.otherMonth ? String(prev.index) : ""} options={[...(prev && !prev.otherMonth ? [] : [{ value: "", label: prev ? `${prev.name} · ${dateShort(prev.start)}–${dateShort(prev.end)} (bulan lalu)` : "— (bulan sebelumnya)" }]), ...opts]} />
         <span className="pb-2.5 text-center text-sm font-black text-slate-400">VS</span>
         <ParamSelect param="b" label="Week Pembanding" value={String(cur.index)} options={opts} />
         <p className="text-xs text-slate-500 sm:col-span-3">Periode Minggu–Sabtu: {prev ? `${dateShort(prev.start)} s.d. ${dateShort(aEnd < prev.start ? prev.start : aEnd)}` : "—"} vs {dateShort(cur.start)} s.d. {dateShort(cur.end < p.asOf ? cur.end : p.asOf)} <span className="sd-badge blue ml-1">AUTO</span>{running && <span className="mt-1 block">W{cur.index} masih berjalan — W{prev!.index} dihitung sampai hari yang sama agar perbandingannya adil.</span>}</p>
