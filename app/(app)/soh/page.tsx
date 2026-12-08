@@ -19,6 +19,7 @@ import type { SohSnapshot } from "@/types/soh";
 import { getAccPriceList } from "@/lib/accPrice";
 import { accPriceMap, accRows } from "@/lib/domain/accPrice";
 import { soBrands } from "@/lib/domain/soForm";
+import { isNonStock, isNonStockBrand } from "@/lib/domain/nonStock";
 import { getPicAcc } from "@/lib/picAcc";
 import { SoFormDownload } from "@/components/modules/SoFormDownload";
 import { getPwpPromo } from "@/lib/pwpPromo";
@@ -142,9 +143,12 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
   const prices = await sohPrices(soh, today);
   // accessories: the accessories price list per article (else the SOH unit price) — optional as well
   const acc = await getAccPriceList().catch(() => null);
-  const accPrices = accPriceMap(acc?.items ?? [], soh.items);
+  // Qoala / Koala protection and provider products (Telkomsel, Indosat, XL …) are not shelf stock: hidden
+  const hidden = new Set((acc?.items ?? []).filter((x) => isNonStockBrand(x.brand)).map((x) => x.article));
+  const items = soh.items.filter((x) => !hidden.has(x.article.trim().toUpperCase()) && !isNonStock(x));
+  const accPrices = accPriceMap(acc?.items ?? [], items);
   // manual stock opname form per brand / PIC (PIC from tab PIC ACC of this month's file)
-  const soList = soBrands(accRows(acc?.items ?? [], soh.items), await getPicAcc(today.slice(0, 7)));
+  const soList = soBrands(accRows(acc?.items ?? [], items), await getPicAcc(today.slice(0, 7)));
 
   return (
     <div className="sd-content">
@@ -155,7 +159,7 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
       />
       <Tabs kosong={false} count={kosongCount} />
       <SoFormDownload brands={soList} sohDate={soh.date ? dmy(soh.date) : "terakhir"} />
-      <SohView categories={soh.categories} packed={packSohRows(sohRows(soh.items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
+      <SohView categories={soh.categories} packed={packSohRows(sohRows(items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
     </div>
   );
 }

@@ -38,3 +38,18 @@ test("PIC ACC tab: brand → PIC from the header with Brand / PIC", () => {
   assert.deepEqual(parsePicAcc(grid), { UNIQ: "Elvina" });
   assert.equal(parsePicAcc([["a", "b"]]), null);
 });
+
+test("SO form & SOH: Apple, Qoala/Koala protection and provider products are left out", async () => {
+  const { isNonStock } = await import("../lib/domain/nonStock");
+  assert.equal(isNonStock({ article: "KLAGOLD(24-10)", description: "PROTEKSI GOLD 24-10" }), true);
+  assert.equal(isNonStock({ article: "KLAHCITIER4(24-10)", description: "HCI TIER 4(24-10)" }), true);
+  assert.equal(isNonStock({ article: "TSLESIMB12-100", description: "ESIM HALO+ DEVICE BOLD 100 12 BULAN" }), true);
+  assert.equal(isNonStock({ article: "X1", description: "KARTU PERDANA INDOSAT 10GB" }), true);
+  assert.equal(isNonStock({ article: "X2", description: "XL PRIORITAS 100" }), true);
+  assert.equal(isNonStock({ article: "X3", description: "any", brand: "XL Axiata" }), true);
+  // look-alikes stay: KORA tempered glass (KOA…), sizes "XL", Apple Watch band XL
+  assert.equal(isNonStock({ article: "KOATGF-IP17", description: "TEMPERED GLASS 2.5D FOR IP17" }), false);
+  assert.equal(isNonStock({ article: "RSQXLM01R", description: "Rolling Square inCharge XL 2m Black" }), false);
+  const rs = [r("APPLE", "APP1", 5), r("Telkomsel", "TSL1", 3), r("UNIQ", "UNQ9", 1), r("Lainnya", "KLAGOLD(24-10)", 2, 1, "PROTEKSI GOLD 24-10")];
+  assert.deepEqual(soBrands(rs, null).map((b) => b.brand), ["UNIQ"]);
+});

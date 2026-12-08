@@ -50,7 +50,7 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
         <div className="min-w-0 flex-1">
           <p className="font-black">Form Stock Opname Aksesoris</p>
           <p className="text-xs text-slate-500">
-            PDF siap cetak per artikel · Qty Sistem = SOH {sohDate} · kolom Qty Fisik diisi saat menghitung · {nf.format(articles)} artikel · {nf.format(qty)} pcs · {brands.length} brand
+            PDF siap cetak per artikel · tanpa Apple, Qoala/Koala & provider · Qty Sistem = SOH {sohDate} · {nf.format(articles)} artikel · {nf.format(qty)} pcs · {brands.length} brand
             {noPic ? ` · ${noPic} brand belum ada PIC (isi di tab PIC ACC kolom H)` : ""}
           </p>
         </div>
