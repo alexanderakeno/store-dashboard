@@ -1,9 +1,25 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { ClipboardList, Download, Loader2 } from "lucide-react";
 import type { SoBrand } from "@/lib/domain/soForm";
 
 const nf = new Intl.NumberFormat("id-ID");
+
+/** Fetch the SO form PDF (`?brand=` / `?pic=` / all) and save it; throws the server's message. */
+export async function downloadSoForm(qs: string) {
+  const r = await fetch(`/api/so-form${qs}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Gagal (HTTP ${r.status})`);
+  const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "SO-ACC.pdf";
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 
 /**
  * SOH page: download the manual stock opname form (PDF) for accessories — one brand, one PIC's
@@ -24,17 +40,7 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
     try {
       const [kind, value] = pick ? [pick.slice(0, 1), pick.slice(2)] : ["", ""];
       const qs = kind === "b" ? `?brand=${encodeURIComponent(value)}` : kind === "p" ? `?pic=${encodeURIComponent(value)}` : "";
-      const r = await fetch(`/api/so-form${qs}`);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Gagal (HTTP ${r.status})`);
-      const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "SO-ACC.pdf";
-      const url = URL.createObjectURL(await r.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      await downloadSoForm(qs);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -48,7 +54,7 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
       <div className="flex flex-wrap items-start gap-3">
         <ClipboardList className="mt-0.5 size-5 shrink-0 text-blue-600" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="font-black">Form Stock Opname Aksesoris</p>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 font-black">Form Stock Opname Aksesoris <Link href="/so-acc" prefetch={false} className="text-xs font-bold text-blue-600 hover:underline">Per PIC →</Link></p>
           <p className="text-xs text-slate-500">
             PDF siap cetak per artikel · tanpa Apple, Qoala/Koala & provider · Qty Sistem = SOH {sohDate} · {nf.format(articles)} artikel · {nf.format(qty)} pcs · {brands.length} brand
             {noPic ? ` · ${noPic} brand belum ada PIC (isi di tab PIC ACC kolom H)` : ""}
