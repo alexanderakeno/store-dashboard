@@ -18,9 +18,8 @@ import { getSoh, stockKosong } from "@/lib/soh";
 import type { SohSnapshot } from "@/types/soh";
 import { getAccPriceList } from "@/lib/accPrice";
 import { accPriceMap, accRows } from "@/lib/domain/accPrice";
-import { soBrands } from "@/lib/domain/soForm";
 import { isNonStock, isNonStockBrand } from "@/lib/domain/nonStock";
-import { getPicAcc } from "@/lib/picAcc";
+import { soBrandsWithPic } from "@/lib/soPic";
 import { SoFormDownload } from "@/components/modules/SoFormDownload";
 import { getPwpPromo } from "@/lib/pwpPromo";
 import { pwpPrices, variantPwp } from "@/lib/domain/pwpPromo";
@@ -148,7 +147,7 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
   const items = soh.items.filter((x) => !hidden.has(x.article.trim().toUpperCase()) && !isNonStock(x));
   const accPrices = accPriceMap(acc?.items ?? [], items);
   // manual stock opname form per brand / PIC (PIC from tab PIC ACC of this month's file)
-  const soList = soBrands(accRows(acc?.items ?? [], items), await getPicAcc(today.slice(0, 7)));
+  const soList = (await soBrandsWithPic(accRows(acc?.items ?? [], items), today.slice(0, 7))).brands;
 
   return (
     <div className="sd-content">
