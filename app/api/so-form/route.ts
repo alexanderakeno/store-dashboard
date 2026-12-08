@@ -4,11 +4,11 @@ import { BadRequest, handle } from "@/lib/http";
 import { appConfig } from "@/config/app";
 import { todayIn } from "@/lib/domain/period";
 import { accRows } from "@/lib/domain/accPrice";
-import { soFileName, soPick } from "@/lib/domain/soForm";
+import { brandKey, soFileName, soPick } from "@/lib/domain/soForm";
 import { buildSoPdf } from "@/lib/soFormPdf";
 import { getAccPriceList } from "@/lib/accPrice";
 import { getSoh } from "@/lib/soh";
-import { getPicAcc } from "@/lib/picAcc";
+import { soBrandsWithPic } from "@/lib/soPic";
 import { dmy } from "@/lib/format";
 
 /** Stock opname form (PDF) for accessories: ?brand=UNIQ, ?pic=Name or all brands. Every logged-in user. */
@@ -20,11 +20,13 @@ export async function GET(req: Request) {
     const pic = (q.get("pic") ?? "").trim().slice(0, 60);
     const cfg = appConfig();
     const today = todayIn(cfg.timeZone);
-    const [soh, acc, picMap] = await Promise.all([getSoh(), getAccPriceList().catch(() => null), getPicAcc(today.slice(0, 7))]);
+    const [soh, acc] = await Promise.all([getSoh(), getAccPriceList().catch(() => null)]);
     if (!soh) throw new BadRequest("Belum ada data SOH");
     const rows = accRows(acc?.items ?? [], soh.items);
+    const { brands, cfg: picCfg } = await soBrandsWithPic(rows, today.slice(0, 7));
+    const picMap = Object.fromEntries(brands.map((b) => [brandKey(b.brand), b.pic]));
     const printed = new Intl.DateTimeFormat("id-ID", { timeZone: cfg.timeZone, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date());
-    const wb = soPick(rows, picMap, { brand: brand || undefined, pic: pic || undefined });
+    const wb = soPick(rows, picMap, { brand: brand || undefined, pic: pic || undefined }, picCfg.staff);
     if (!wb.brands.length) throw new BadRequest(brand ? `Brand ${brand} tidak ada stok aksesoris` : pic ? `Belum ada brand dengan PIC ${pic}` : "Tidak ada stok aksesoris");
     const file = soFileName(wb.title, today);
     const pdf = await buildSoPdf(wb.brands, wb.title, { store: cfg.storeCode || "STORE", sohDate: soh.date ? dmy(soh.date) : "-", printed });
