@@ -38,6 +38,7 @@ export const NAV: NavEntry[] = [
       { href: "/qoala", label: "Qoala", icon: "shield", color: "text-emerald-400" },
       { href: "/incentive", label: "Est. Incentive", icon: "wallet", color: "text-cyan-400" },
       { href: "/soh", label: "SOH", icon: "package", color: "text-orange-400" },
+      { href: "/so-acc", label: "SO Aksesoris", icon: "check", color: "text-amber-400" },
       { href: "/stokan", label: "Stokan", icon: "stokan", color: "text-slate-300" },
       { href: "/pricelist", label: "Price List", icon: "tag", color: "text-pink-400" },
       { href: "/price-ticket", label: "Price Ticket", icon: "tag", color: "text-rose-400" },
