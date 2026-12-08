@@ -3,9 +3,10 @@
  * an empty "Qty Fisik" column to count into and the difference as a formula. Pure.
  */
 import type { AccRow } from "./accPrice";
+import { isNonStock } from "./nonStock";
 
-/** VAS / insurance "brands" that are not counted on the shelf. */
-const NOT_COUNTED = /^(qoala|koala)\b/i;
+/** Apple accessories are not part of the accessories stock opname. */
+const NOT_COUNTED = /^apple$/i;
 
 export const brandKey = (b: string) => b.trim().toUpperCase().replace(/\s+/g, " ");
 
@@ -16,8 +17,8 @@ export interface SoBrand {
   qty: number;
 }
 
-/** In-stock articles that are counted (no Qoala / Koala). */
-export const soRows = (rows: AccRow[]) => rows.filter((r) => (r.qty ?? 0) > 0 && !NOT_COUNTED.test(r.brand.trim()));
+/** In-stock articles that are counted: no Apple, no Qoala / Koala protection, no provider products. */
+export const soRows = (rows: AccRow[]) => rows.filter((r) => (r.qty ?? 0) > 0 && !NOT_COUNTED.test(r.brand.trim()) && !isNonStock(r));
 
 /** Brands with stock, most units first, with their PIC from tab `PIC ACC` (by brand, case-insensitive). */
 export function soBrands(rows: AccRow[], pic: Record<string, string> | null | undefined): SoBrand[] {
