@@ -6,7 +6,7 @@ import type { SoBrand } from "@/lib/domain/soForm";
 const nf = new Intl.NumberFormat("id-ID");
 
 /**
- * SOH page: download the manual stock opname form (Excel) for accessories — one brand, one PIC's
+ * SOH page: download the manual stock opname form (PDF) for accessories — one brand, one PIC's
  * brands or all brands (one printable sheet per brand + summary). Qty Sistem = the latest SOH.
  */
 export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate: string }) {
@@ -26,7 +26,7 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
       const qs = kind === "b" ? `?brand=${encodeURIComponent(value)}` : kind === "p" ? `?pic=${encodeURIComponent(value)}` : "";
       const r = await fetch(`/api/so-form${qs}`);
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Gagal (HTTP ${r.status})`);
-      const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "SO-ACC.xlsx";
+      const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "SO-ACC.pdf";
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
       a.href = url;
@@ -50,7 +50,7 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
         <div className="min-w-0 flex-1">
           <p className="font-black">Form Stock Opname Aksesoris</p>
           <p className="text-xs text-slate-500">
-            Excel per artikel · Qty Sistem = SOH {sohDate} · kolom Qty Fisik untuk diisi / dicetak · {nf.format(articles)} artikel · {nf.format(qty)} pcs · {brands.length} brand
+            PDF siap cetak per artikel · Qty Sistem = SOH {sohDate} · kolom Qty Fisik diisi saat menghitung · {nf.format(articles)} artikel · {nf.format(qty)} pcs · {brands.length} brand
             {noPic ? ` · ${noPic} brand belum ada PIC (isi di tab PIC ACC kolom H)` : ""}
           </p>
         </div>
