@@ -17,7 +17,10 @@ import { loadPage, type SearchParams } from "@/lib/page";
 import { getSoh, stockKosong } from "@/lib/soh";
 import type { SohSnapshot } from "@/types/soh";
 import { getAccPriceList } from "@/lib/accPrice";
-import { accPriceMap } from "@/lib/domain/accPrice";
+import { accPriceMap, accRows } from "@/lib/domain/accPrice";
+import { soBrands } from "@/lib/domain/soForm";
+import { getPicAcc } from "@/lib/picAcc";
+import { SoFormDownload } from "@/components/modules/SoFormDownload";
 import { getPwpPromo } from "@/lib/pwpPromo";
 import { pwpPrices, variantPwp } from "@/lib/domain/pwpPromo";
 
@@ -140,6 +143,8 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
   // accessories: the accessories price list per article (else the SOH unit price) — optional as well
   const acc = await getAccPriceList().catch(() => null);
   const accPrices = accPriceMap(acc?.items ?? [], soh.items);
+  // manual stock opname form per brand / PIC (PIC from tab PIC ACC of this month's file)
+  const soList = soBrands(accRows(acc?.items ?? [], soh.items), await getPicAcc(today.slice(0, 7)));
 
   return (
     <div className="sd-content">
@@ -149,6 +154,7 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
         actions={manage}
       />
       <Tabs kosong={false} count={kosongCount} />
+      <SoFormDownload brands={soList} sohDate={soh.date ? dmy(soh.date) : "terakhir"} />
       <SohView categories={soh.categories} packed={packSohRows(sohRows(soh.items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
     </div>
   );
