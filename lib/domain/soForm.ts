@@ -48,8 +48,10 @@ export interface SoFormPick {
 export const SO_SPV = "Alexander Akeno H";
 
 /** The brands (with their in-stock articles) of one brand, one PIC or all brands. */
-export function soPick(rows: AccRow[], pic: Record<string, string> | null | undefined, pick: SoFormPick): { brands: Array<SoBrand & { items: AccRow[] }>; title: string } {
-  const all = soBrands(rows, pic);
+export function soPick(rows: AccRow[], pic: Record<string, string> | null | undefined, pick: SoFormPick, picOrder: string[] = []): { brands: Array<SoBrand & { items: AccRow[] }>; title: string } {
+  const rank = (p: string) => (picOrder.includes(p) ? picOrder.indexOf(p) : picOrder.length);
+  // grouped per PIC (configured order) when PICs are set, else by pcs
+  const all = soBrands(rows, pic).sort((a, b) => (picOrder.length ? rank(a.pic) - rank(b.pic) : 0) || b.qty - a.qty || a.brand.localeCompare(b.brand));
   const chosen = pick.brand
     ? all.filter((b) => brandKey(b.brand) === brandKey(pick.brand!))
     : pick.pic
