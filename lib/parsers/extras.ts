@@ -201,3 +201,24 @@ export function parseDashTarget(grid: Grid): DashTarget | null {
   }
   return rows.length ? { cols, rows, total } : null;
 }
+
+/**
+ * `PIC ACC`: one row per accessories brand with the staff in charge — header row with `Brand` and `PIC`.
+ * Returns brand (upper case) → PIC name; null when the header is not found.
+ */
+export function parsePicAcc(grid: Grid): Record<string, string> | null {
+  for (let r = 0; r < Math.min(grid.length, 15); r++) {
+    const row = grid[r] ?? [];
+    const bc = row.findIndex((v) => low(v) === "brand");
+    const pc = row.findIndex((v) => low(v) === "pic");
+    if (bc < 0 || pc < 0) continue;
+    const out: Record<string, string> = {};
+    for (let i = r + 1; i < grid.length; i++) {
+      const b = t(grid[i]?.[bc]).replace(/\s+/g, " ").toUpperCase();
+      const p = t(grid[i]?.[pc]).replace(/\s+/g, " ");
+      if (b && p && !/^total/i.test(b)) out[b] = p.slice(0, 60);
+    }
+    return out;
+  }
+  return null;
+}
