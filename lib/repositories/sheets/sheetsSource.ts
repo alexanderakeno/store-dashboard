@@ -7,7 +7,7 @@ import { parseTargetStore } from "@/lib/parsers/targetStore";
 import type { MonthKey, TrafficEntry } from "@/types/domain";
 import type { AppRecord, AppUser, AuditEntry, DataSource, HistoryInput, HistorySummary, MonthEntry, MonthRaw, RecordKind, SourceCheck } from "../types";
 import type { MerchLine } from "@/types/domain";
-import { parseAccFocus, parseDashTarget, parsePromo, parseTracker, parseTrafficTab } from "@/lib/parsers/extras";
+import { parseAccFocus, parseDashTarget, parsePicAcc, parsePromo, parseTracker, parseTrafficTab } from "@/lib/parsers/extras";
 import type { MonthExtras } from "@/types/extras";
 import type { SohSnapshot } from "@/types/soh";
 import type { PriceItem, PriceKind, PriceList } from "@/types/pricelist";
@@ -22,7 +22,7 @@ import type { PriceChange, PriceChangeType } from "@/lib/domain/priceHistory";
 import { ACCESS_EVENTS } from "@/types/access";
 
 /** Optional tabs of the monthly sheet. */
-export const EXTRA_TABS = { tracker: "CX&GR Tracker", promo: "Rekap Promo", traffic: "Traffic", accFocus: "Data - Akeno" } as const;
+export const EXTRA_TABS = { tracker: "CX&GR Tracker", promo: "Rekap Promo", traffic: "Traffic", accFocus: "Data - Akeno", picAcc: "PIC ACC" } as const;
 /** Characters of the DRA JSON per APP_DRA cell (Sheets allows 50,000). */
 const DRA_CHUNK = 45_000;
 /** Monthly file tab "Dashboard": the target table sits at B6:G17. */
@@ -198,6 +198,11 @@ export class SheetsSource implements DataSource {
       extras.accFocus = grids[EXTRA_TABS.accFocus] ? parseAccFocus(grids[EXTRA_TABS.accFocus]) : null;
     } catch (e) {
       extras.warnings.push(`Leaderboard ACC Fokus gagal dibaca: ${(e as Error).message}`);
+    }
+    try {
+      extras.picAcc = grids[EXTRA_TABS.picAcc] ? parsePicAcc(grids[EXTRA_TABS.picAcc]) : null;
+    } catch (e) {
+      extras.warnings.push(`Tab PIC ACC gagal dibaca: ${(e as Error).message}`);
     }
     if (!dashRes) extras.dashTarget = null;
     else if ("e" in dashRes) extras.warnings.push(`Tabel target tab Dashboard gagal dibaca: ${dashRes.e.message}`);
