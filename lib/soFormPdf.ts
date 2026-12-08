@@ -28,8 +28,8 @@ const WHITE = rgb(1, 1, 1);
 interface Col { title: string; w: number; align?: "l" | "c" | "r"; fill?: boolean }
 const ITEM_COLS: Col[] = [
   { title: "No", w: 20, align: "r" },
-  { title: "Article", w: 64 },
-  { title: "Description", w: 172 },
+  { title: "Article", w: 78 },
+  { title: "Description", w: 158 },
   { title: "Kategori", w: 50 },
   { title: "Harga", w: 50, align: "r" },
   { title: "Qty Sistem", w: 42, align: "c" },
