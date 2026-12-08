@@ -57,6 +57,8 @@ export interface MonthExtras {
   accFocus?: AccFocusBoard | null;
   /** Target table from tab `Dashboard` B6:G17 (null = tab/table not found, undefined = read before this existed). */
   dashTarget?: DashTarget | null;
+  /** PIC per accessories brand from tab `PIC ACC` (brand upper case → staff; null = tab/header not found). */
+  picAcc?: Record<string, string> | null;
   /** Tab names that were found and read. */
   tabs: string[];
   warnings: string[];
