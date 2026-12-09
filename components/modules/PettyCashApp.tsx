@@ -162,11 +162,15 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
       for (const r of cleanRows(rs)) for (const pid of r.pages) if (!seen.has(pid) && byId.has(pid)) { seen.add(pid); ordered.push(byId.get(pid)!); }
       const title = fileName(h.storeCode, mainMonth(cleanRows(rs), today.slice(0, 7))).replace(/\.pdf$/, "");
       let bytes: Uint8Array | null = null;
-      for (const lv of LEVELS) {
-        const imgs: PcImage[] = [];
-        for (const p of ordered) imgs.push(await encode(p, lv.px, lv.q, gray));
+      // size grows roughly with the pixel budget: after a too-big try, jump straight to the level that should fit
+      for (let li = 0; li < LEVELS.length; ) {
+        const lv = LEVELS[li];
+        const imgs = await Promise.all(ordered.map((p) => encode(p, lv.px, lv.q, gray)));
         bytes = await buildPettyCashPdf(h, cleanRows(rs), imgs, title);
         if (bytes.length <= MAX_PDF) break;
+        const want = (lv.px * MAX_PDF * 0.9) / bytes.length;
+        const jump = LEVELS.findIndex((x, k) => k > li && x.px <= want);
+        li = jump > li ? jump : li + 1;
       }
       if (!bytes) throw new Error("PDF gagal dibuat");
       if (bytes.length > MAX_PDF) throw new Error(`PDF masih ${kb(bytes.length)} — terlalu banyak halaman invoice. Pisahkan jadi 2 klaim.`);
@@ -234,8 +238,8 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
     async function readBatch(group: SrcPage[]): Promise<Read[] | null> {
       group.forEach((p) => setPage(p.id, { state: "read" }));
       const images = await Promise.all(group.map(async (p) => base64(new Blob([(await encode(p, 1_000_000, 0.7, false)).bytes as BlobPart], { type: "image/jpeg" }))));
-      for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt) await new Promise((r) => setTimeout(r, attempt * 12_000));
+      // one try: a batch that fails is read page by page right away (retrying a whole batch costs a minute)
+      for (let attempt = 0; attempt < 1; attempt++) {
         try {
           const res = await postJson("/api/petty-cash/extract", { images });
           const j = (await res.json().catch(() => ({}))) as { error?: string; items?: Read[] };
@@ -248,11 +252,18 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
       }
       return null;
     }
-    for (let i = 0; i < added.length; i += BATCH) {
-      const group = added.slice(i, i + BATCH);
-      const got = group.length > 1 ? await readBatch(group) : null;
-      for (let k = 0; k < group.length; k++) results[i + k] = { p: group[k], r: got ? got[k] : await readOne(group[k]) };
-    }
+    // two batches at a time (free AI keys allow ~10 calls a minute; 2 in flight stays well under it)
+    const groups: number[] = [];
+    for (let i = 0; i < added.length; i += BATCH) groups.push(i);
+    let gi = 0;
+    await Promise.all([0, 1].map(async () => {
+      while (gi < groups.length) {
+        const i = groups[gi++];
+        const group = added.slice(i, i + BATCH);
+        const got = group.length > 1 ? await readBatch(group) : null;
+        for (let k = 0; k < group.length; k++) results[i + k] = { p: group[k], r: got ? got[k] : await readOne(group[k]) };
+      }
+    }));
     const reads = results.map(({ p, r }): { pageId: string; read: PageRead } => ({
       pageId: p.id,
       read: "error" in r && r.error ? { error: r.error } : { isReceipt: r.isReceipt !== false, date: r.date ?? "", description: r.description ?? "", amount: r.amount ?? 0, uncertain: !!r.uncertain },

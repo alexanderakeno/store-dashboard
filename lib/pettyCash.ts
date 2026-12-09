@@ -52,6 +52,21 @@ export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.
 /** The model that answered last time on this server instance — tried first. */
 let geminiOk = "";
 let listed: { at: number; models: string[] } | null = null;
+/** Models that timed out / were busy recently on this instance: tried last for 10 minutes. */
+const slow = new Map<string, number>();
+/** Model that answered the last call + how long it took (sent back as the x-ai header for diagnosis). */
+export const lastAi = { model: "", ms: 0, tried: "" };
+
+/**
+ * Receipt reading needs no "thinking": switching it off makes Flash answer in seconds instead of 20–40 s.
+ * Gemini 2.5 takes a thinking budget (0 = off), Gemini 3+ a thinking level.
+ */
+function thinkingOff(model: string): Record<string, unknown> | null {
+  const v = version(model);
+  if (v[0] >= 3) return { thinkingConfig: { thinkingLevel: "minimal" } };
+  if (v[0] === 2 && v[1] >= 5) return { thinkingConfig: { thinkingBudget: 0 } };
+  return null;
+}
 
 /** "gemini-3.6-flash" → [3, 6]; used to try the newest version first. */
 const version = (m: string) => (m.match(/gemini-(\d+)(?:\.(\d+))?/) ?? []).slice(1, 3).map((x) => Number(x ?? 0));
@@ -96,39 +111,57 @@ async function askAi(images: string[], prompt: string): Promise<string> {
     const j = (await res.json().catch(() => null)) as { content?: Array<{ type: string; text?: string }>; error?: { message?: string } } | null;
     if (!res.ok) throw new Error(`AI error ${res.status}: ${j?.error?.message ?? "gagal"}`);
     text = j?.content?.find((c) => c.type === "text")?.text ?? "";
+    lastAi.model = env("PETTY_CASH_AI_MODEL") || "claude";
   } else {
     // models change and the newest one is often busy: try what this key can use, newest first; remember what answered
-    const models = [...new Set([env("PETTY_CASH_AI_MODEL"), geminiOk, ...(await geminiModels())].filter(Boolean))].slice(0, 6);
+    const now0 = Date.now();
+    const all = [...new Set([env("PETTY_CASH_AI_MODEL"), geminiOk, ...(await geminiModels())].filter(Boolean))].slice(0, 6);
+    // a model that was slow / busy a moment ago goes to the back of the queue
+    const models = [...all.filter((m) => (slow.get(m) ?? 0) < now0), ...all.filter((m) => (slow.get(m) ?? 0) >= now0)];
     type GeminiReply = { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>; error?: { message?: string } };
     let j: GeminiReply | null = null;
     const tried: string[] = [];
     let busy = false;
     let answered = false;
-    const deadline = Date.now() + 48_000; // the route has 60 s
-    for (const model of models) {
-      if (Date.now() > deadline - 8_000) break;
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const deadline = now0 + 52_000; // the route has 60 s
+    const call = (model: string, extra: Record<string, unknown> | null, ms: number) =>
+      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
         body: JSON.stringify({
           contents: [{ parts: [...images.map((data) => ({ inline_data: { mime_type: "image/jpeg", data } })), { text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0 },
+          generationConfig: { responseMimeType: "application/json", temperature: 0, ...(extra ?? {}) },
         }),
-        signal: AbortSignal.timeout(Math.max(8_000, Math.min(25_000, deadline - Date.now()))),
+        signal: AbortSignal.timeout(ms),
       }).catch(() => null);
+    for (const model of models) {
+      if (Date.now() > deadline - 6_000) break;
+      // one slow model must not eat the whole minute: ~20 s per try (more for a 4-page batch)
+      const budget = () => Math.max(6_000, Math.min(images.length > 1 ? 30_000 : 20_000, deadline - Date.now()));
+      const t0 = Date.now();
+      const extra = thinkingOff(model);
+      let res = await call(model, extra, budget());
+      // a model that does not accept the thinking setting: same model without it
+      if (res && res.status === 400 && extra) res = await call(model, null, budget());
       j = res ? ((await res.json().catch(() => null)) as GeminiReply | null) : null;
       if (res?.ok) {
         geminiOk = model;
         answered = true;
+        lastAi.model = model;
+        lastAi.ms = Date.now() - t0;
         break;
       }
       const status = res?.status ?? 0;
-      tried.push(`${model}: ${status === 404 ? "tidak tersedia" : status === 429 ? "kuota habis" : status === 503 || status === 500 || status === 0 ? "sibuk" : `${status}`}`);
-      if (status === 429 || status === 503 || status === 500 || status === 0) busy = true;
+      tried.push(`${model}: ${status === 404 ? "tidak tersedia" : status === 429 ? "kuota habis" : status === 503 || status === 500 || status === 0 ? "sibuk" : `${status}`} ${Math.round((Date.now() - t0) / 1000)}s`);
+      if (status === 429 || status === 503 || status === 500 || status === 0) {
+        busy = true;
+        slow.set(model, Date.now() + 600_000);
+      }
       // retired (404), busy (503 / 500 / timeout) or out of quota (429): the next model usually answers
       if ([0, 404, 429, 500, 503].includes(status)) continue;
       throw new Error(`AI error ${status}: ${j?.error?.message ?? "gagal"}`);
     }
+    lastAi.tried = tried.join("; ");
     if (!answered) throw new Error(`${busy ? "AI sedang sibuk / kuota habis — dicoba lagi otomatis" : "Model AI tidak tersedia"} (${tried.join("; ")})`);
     const reply = j as GeminiReply | null;
     text = reply?.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
