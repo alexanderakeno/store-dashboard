@@ -81,6 +81,8 @@ form button:disabled{opacity:.5;cursor:default}
 #log li{padding:7px 0;border-top:1px solid var(--line)}#log li:first-child{border-top:0}
 #log time{color:var(--mut);font-size:12px;margin-right:6px;font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.lv{list-style:none;margin:0 0 4px;padding:0;font-size:13.5px}.lv li{padding:3px 0;border-top:1px dashed var(--line)}.lv li:first-child{border-top:0}
+#live{max-height:360px;overflow:auto}.lnk{border:0;background:none;color:var(--acc);padding:0;cursor:pointer;font-size:13px;text-decoration:underline}
 </style>
 <aside>
   <div class="card">
@@ -89,6 +91,7 @@ form button:disabled{opacity:.5;cursor:default}
     <div class="presets" id="presets"></div>
     <p class="note">Mockup: semua tim naik tangga ke Ruang Boss untuk briefing, lalu turun ke areanya. Belum membaca data sungguhan.</p>
   </div>
+  <div class="card"><h2>Data QF10 · live</h2><div id="live"></div></div>
   <div class="card"><h2>Tim agent</h2><div id="list"></div></div>
   <div class="card"><h2>Aktivitas</h2><ul id="log"></ul></div>
 </aside>
@@ -310,11 +313,11 @@ let done=0,speed=1,clock=9*60;
 const logEl=$('#log');
 const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0');
 function log(t){const li=document.createElement('li');li.innerHTML=`<time>${hhmm(clock)}</time>`;li.append(t);logEl.prepend(li);while(logEl.children.length>40)logEl.lastChild.remove()}
-function startTask(text){
+let startTask=function(text){
   if(meeting||reporting)return;meeting={text,arrived:0,t:0,phase:'gather'};$('#go').disabled=true;
   log(`Perintah Boss: "${text}"`);say(boss,'Tim, naik ke ruangan saya!',3);
   agents.forEach((a,i)=>{a.task=null;a.prog=0;a.next=null;goTo(a,SEATS[i],'Naik ke Ruang Boss',()=>{a.state='meet';a.status='Briefing dengan Boss';meeting&&meeting.arrived++})});
-}
+};
 function runMeeting(dt){
   const m=meeting;m.t+=dt;
   if(m.phase==='gather'&&(m.arrived>=6||m.t>30)){m.phase='brief';m.t=0;say(boss,`Tugas: "${m.text}". Tolong dibagi ya.`,3.5);log('Briefing dimulai di Ruang Boss')}
@@ -323,9 +326,9 @@ function runMeeting(dt){
     if(m.t>3+6*1.4+1.2){meeting=null;log('Briefing selesai, tim turun ke areanya');
       agents.forEach(a=>{a.rate=100/(18+Math.random()*22);toHome(a,'Mulai!')})}}
 }
-function finishAll(){done++;reporting=true;log('Semua bagian beres, Nara & Bima naik melapor');
+let finishAll=function(){done++;reporting=true;log('Semua bagian beres, Nara & Bima naik melapor');
   [agents[0],agents[3]].forEach((a,k)=>{a.next=null;goTo(a,REPORT[k],'Lapor ke Boss',()=>{a.state='idle';a.status='Melapor';say(a,k?'Inn & Props beres, Bos!':`Laporan ${CODE} siap, Bos!`,3);
-    if(k===1)setTimeout(()=>{say(boss,'Mantap, terima kasih tim!',3);log('Boss menerima laporan');setTimeout(()=>{reporting=false;$('#go').disabled=false;agents.forEach(b=>b.task=null);[agents[0],agents[3]].forEach(b=>toHome(b))},2500)},1500)})})}
+    if(k===1)setTimeout(()=>{say(boss,'Mantap, terima kasih tim!',3);log('Boss menerima laporan');setTimeout(()=>{reporting=false;$('#go').disabled=false;agents.forEach(b=>b.task=null);[agents[0],agents[3]].forEach(b=>toHome(b))},2500)},1500)})})};
 $('#f').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value.trim();if(!v||meeting||reporting)return;startTask(v);$('#q').value=''});
 const PRE=['Feedback LOB mingguan','Cek stok kosong iPhone','Rekap pesanan hampers hari ini','Jadwal kirim besok'];
 $('#presets').innerHTML=PRE.map(p=>`<button type="button">${esc(p)}</button>`).join('');
@@ -397,6 +400,70 @@ function tick(now){
   uiT+=dt;if(uiT>.25){uiT=0;renderList()}
   requestAnimationFrame(tick);
 }
+/* ===== data asli QF10 (read-only, khusus pemilik) ===== */
+const rpS=n=>{n=Math.round(n||0);const a=Math.abs(n);return (n<0?'-':'')+(a>=1e9?'Rp'+(a/1e9).toFixed(2).replace('.',',')+' M':a>=1e6?'Rp'+(a/1e6).toFixed(1).replace('.',',')+' jt':'Rp'+a.toLocaleString('id-ID'))};
+const pctS=v=>v==null?'—':(Math.round(v*10)/10).toString().replace('.',',')+'%';
+const gS=v=>v==null?'baru':(v>=0?'▲':'▼')+pctS(Math.abs(v));
+const dmS=d=>d?`${+d.slice(8,10)}/${+d.slice(5,7)}`:'—';
+let D=null;
+const liveEl=$('#live');
+function facts(){
+  const s=D&&D.sales,k=D&&D.stock,p=D&&D.price,ad=D&&D.admin,F={nara:[],raka:[],dewi:[],lob:[],staff:[],kosong:[],so:[],harga:[],admin:[]};
+  if(s){F.nara.push(`Sales ${s.month} s/d ${dmS(s.asOf)}: ${rpS(s.total.actual)} = ${pctS(s.total.pct)} target (time gone ${pctS(s.timeGone)})`);
+    if(s.total.estimate)F.nara.push(`Estimasi closing ${rpS(s.total.estimate)} (${pctS(s.total.estimatePct)})`);
+    if(s.total.requiredPerDay)F.nara.push(`Butuh ${rpS(s.total.requiredPerDay)}/hari untuk capai target`);
+    F.raka.push(`Hari ini (${dmS(s.today.date)}): ${rpS(s.today.sales)} · ${s.today.invoices} nota`);
+    F.raka.push(`TW ${dmS(s.week.from)}–${dmS(s.week.to)}: ${rpS(s.week.sales)} vs LW ${rpS(s.week.lwSales)} ${gS(s.week.growth)}`);
+    F.raka.push(`UPT ${s.upt??'—'} · ATV ${rpS(s.atv)} · ${s.invoices} nota bulan ini`);
+    s.cards.forEach(c=>F.nara.push(`${c.label}: ${rpS(c.actual)} / ${rpS(c.target)} (${pctS(c.pct)})`));
+    s.week.lob.slice(0,10).forEach(l=>F.lob.push(`${l.lob}: ${l.qty} unit ${rpS(l.value)} vs LW ${l.lwQty} unit ${gS(l.growth)}`));
+    s.staff.slice(0,8).forEach((x,i)=>F.staff.push(`${i+1}. ${x.name}: ${rpS(x.actual)} (${pctS(x.pct)})`));}
+  if(k){const tot=k.categories.reduce((a,c)=>a+c.qty,0);F.dewi.push(`SOH ${dmS(k.sohDate)}: ${tot.toLocaleString('id-ID')} pcs di ${k.categories.length} kategori`);
+    k.categories.slice(0,4).forEach(c=>F.dewi.push(`${c.category}: ${c.qty} pcs (${c.articles} artikel)`));
+    if(k.kosong){F.dewi.push(`Stock kosong (laku tapi habis): ${k.kosong.count} artikel`);k.kosong.top.forEach(x=>F.kosong.push(`${x.category} · ${x.description} (laku ${x.sold})${x.alt.length?' · ada warna lain: '+x.alt.map(a=>a.color+' '+a.qty).join(', '):''}`))}
+    if(k.soAcc){F.so.push(`SO aksesoris: ${k.soAcc.brands} brand · ${k.soAcc.articles} artikel · ${k.soAcc.qty} pcs`);k.soAcc.pics.forEach(g=>F.so.push(`${g.pic}: ${g.brands.length} brand · ${g.qty} pcs`))}
+    if(k.apple)F.so.push(`SO Apple harian: ${k.apple.articles} artikel · ${k.apple.qty} pcs`)}
+  if(p){F.harga.push(`Price list ${p.items} baris · update terakhir ${p.lastImport?dmS(p.lastImport.slice(0,10)):'—'}: ${p.changes} perubahan`);p.sample.forEach(x=>F.harga.push(`${x.name}: ${x.change}${x.new?` → ${rpS(x.new)}`:''}`))}
+  if(ad){const L={bnpl:'BNPL & trade-in','feedback':'Feedback','reason':'Weekly reason','checklist-spv':'Checklist SPV','checklist-staff':'Checklist staff','report':'Report'};
+    Object.entries(ad).forEach(([key,v])=>F.admin.push(`${L[key]||key}: ${v.month} bulan ini · ${v.today} hari ini`))}
+  return F}
+function renderLive(){
+  if(!D){liveEl.innerHTML='<p class="note">Memuat data QF10…</p>';return}
+  const F=facts(),sec=(t,a)=>a.length?`<div class="grp">${esc(t)}</div><ul class="lv">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+  liveEl.innerHTML=sec('Ringkasan (Nara)',F.nara.slice(0,6))+sec('Sales (Raka)',F.raka)+sec('Stok & SOH (Dewi)',F.dewi)+sec('SO aksesoris',F.so.slice(0,9))+
+    `<p class="note">Data asli dari Google Sheet ${esc(D.store||CODE)} lewat dashboard · read-only · diambil ${new Date(D.generatedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})} · <button type="button" id="lvR" class="lnk">muat ulang</button></p>`;
+  $('#lvR').onclick=loadLive}
+function applyLive(){
+  const F=facts();if(!D)return;
+  const pickN=(a,n)=>a.length?a.slice(0,n):null;
+  agents[0].talk=pickN(F.nara,3)||agents[0].talk;agents[1].talk=pickN([...F.raka,...F.lob],3)||agents[1].talk;agents[2].talk=pickN([...F.dewi.slice(1),...F.kosong],3)||agents[2].talk;
+  const lw=IDLE.q.find(x=>x.s==='Lihat Week Performance');if(lw&&D.sales)lw.l=`TW vs LW ${gS(D.sales.week.growth)}`;
+  const so=IDLE.q.find(x=>x.s==='Stock opname');if(so&&D.stock&&D.stock.soAcc)so.l=`SO ${D.stock.soAcc.qty} pcs aksesoris`;
+  $('.note').textContent=`Tim ${CODE} (Nara, Raka, Dewi) memakai data asli QF10 (read-only). Inn & Props masih simulasi.`}
+async function loadLive(){
+  try{const r=await fetch('/api/markas',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||('HTTP '+r.status));
+    D=await r.json();renderLive();applyLive();log('Data QF10 terbaru dimuat');}
+  catch(e){liveEl.innerHTML=`<p class="note">Data QF10 belum bisa dimuat: ${esc(e.message)}. Agent tetap jalan sebagai simulasi.</p>`}}
+/* hasil kerja berbasis data: dicocokkan dengan kata di perintah Boss */
+function answer(text){
+  if(!D)return [];const F=facts(),t=' '+text.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ',out=[];
+  const has=(...w)=>w.some(x=>t.includes(' '+x+' '));
+  const PROD=['iphone','ipad','mac','macbook','airpods','watch','samsung','oppo','xiaomi','huawei','infinix','motorola','vivo','realme'].filter(w=>t.includes(' '+w+' '));
+  const byProd=a=>PROD.length?a.filter(x=>PROD.some(w=>x.toLowerCase().includes(w))):a;
+  const stockQ=has('stok','stock','soh','kosong','habis');
+  if(stockQ){const k=byProd(F.kosong);out.push(['Dewi',k.length?k.slice(0,8):[`Tidak ada stok kosong${PROD.length?' untuk '+PROD.join(', '):''} — ${F.dewi[0]||''}`]])}
+  if(has('lob','tw','lw','minggu','mingguan','week','weekly','feedback')||(!stockQ&&PROD.length))out.push(['Raka',byProd(F.lob).slice(0,8)]);
+  if(has('staff','sales','top','target','achievement','ach','penjualan'))out.push(['Raka',[...F.raka,...F.staff.slice(0,6)]]);
+  if(has('so','opname','pic'))out.push(['Dewi',F.so]);
+  if(has('harga','price','ticket','pricelist'))out.push(['Nara',F.harga.slice(0,8)]);
+  if(has('bnpl','checklist','admin','petty','report','laporan'))out.push(['Nara',F.admin]);
+  if(!out.length)out.push(['Nara',F.nara.slice(0,6)]);
+  return out}
+const _finishAll=finishAll;
+finishAll=function(){if(meeting===null&&D){const last=lastTask;answer(last||'').reverse().forEach(([who,lines])=>{if(lines&&lines.length){[...lines].reverse().forEach(l=>log('• '+l));log(`Hasil ${who} untuk "${last}":`)}})}_finishAll()};
+let lastTask='';const _startTask=startTask;startTask=function(text){lastTask=text;_startTask(text)};
+loadLive();setInterval(loadLive,5*60*1000);
+
 log(`Markas buka. Boss di atas, tim ${CODE} dan Inn & Props mulai bekerja.`);
 renderList();requestAnimationFrame(tick);
 }
