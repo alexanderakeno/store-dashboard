@@ -25,7 +25,7 @@ export async function downloadSoForm(qs: string) {
  * SOH page: download the manual stock opname form (PDF) for accessories — one brand, one PIC's
  * brands or all brands (one printable sheet per brand + summary). Qty Sistem = the latest SOH.
  */
-export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate: string }) {
+export function SoFormDownload({ brands, sohDate, apple }: { brands: SoBrand[]; sohDate: string; apple?: { articles: number; qty: number } | null }) {
   const [pick, setPick] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,10 +34,14 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
   const qty = brands.reduce((a, b) => a + b.qty, 0);
   const noPic = brands.filter((b) => !b.pic).length;
 
-  const download = async () => {
+  const download = async (fixed?: string) => {
     setBusy(true);
     setError("");
     try {
+      if (fixed !== undefined) {
+        await downloadSoForm(fixed);
+        return;
+      }
       const [kind, value] = pick ? [pick.slice(0, 1), pick.slice(2)] : ["", ""];
       const qs = kind === "b" ? `?brand=${encodeURIComponent(value)}` : kind === "p" ? `?pic=${encodeURIComponent(value)}` : "";
       await downloadSoForm(qs);
@@ -78,9 +82,14 @@ export function SoFormDownload({ brands, sohDate }: { brands: SoBrand[]; sohDate
             ))}
           </optgroup>
         </select>
-        <button type="button" className="sd-btn primary justify-center" onClick={download} disabled={busy}>
+        <button type="button" className="sd-btn primary justify-center" onClick={() => download()} disabled={busy}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />} Download Form SO
         </button>
+        {apple && (
+          <button type="button" className="sd-btn justify-center" onClick={() => download("?apple=1")} disabled={busy} title={`Aksesoris Apple · ${apple.articles} artikel · ${apple.qty} pcs`}>
+            <Download className="size-4" aria-hidden /> Form SO Apple (harian)
+          </button>
+        )}
       </div>
       {error && <p className="mt-2 text-sm text-rose-600" role="alert">{error}</p>}
     </section>
