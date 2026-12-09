@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileText, Loader2, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
-import { PC_ACCOUNTS, cleanRows, fileName, flagOtherMonth, mainMonth, rowsFromPages, rpForm, totals, type PageRead, type PcHeader, type PcRow } from "@/lib/domain/pettyCash";
+import { PC_ACCOUNTS, PC_DEFAULT_OIC, cleanRows, fileName, flagOtherMonth, mainMonth, rowsFromPages, rpForm, sisaSaldo, totals, type PageRead, type PcHeader, type PcRow } from "@/lib/domain/pettyCash";
 import { loadPdfJs } from "./pdfText";
 import { postJson } from "./postJson";
 import { buildPettyCashPdf, type PcImage } from "./pettyCashPdf";
@@ -101,7 +101,7 @@ async function base64(b: Blob): Promise<string> {
 
 export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: string; storeCode: string; location: string; preparedBy?: string }; today: string; ai: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const [header, setHeader] = useState<PcHeader>({ storeName: defaults.storeName, storeCode: defaults.storeCode, location: defaults.location, pcrsNo: "", fund: 500_000, paymentRound: "-", inProcess: "-", preparedBy: defaults.preparedBy ?? "", approvedBy: "" });
+  const [header, setHeader] = useState<PcHeader>({ storeName: defaults.storeName, storeCode: defaults.storeCode, location: defaults.location, pcrsNo: "", fund: 500_000, paymentRound: "-", inProcess: "-", preparedBy: defaults.preparedBy ?? "", approvedBy: PC_DEFAULT_OIC });
   const [pages, setPages] = useState<SrcPage[]>([]);
   const [rows, setRows] = useState<PcRow[]>([]);
   const [gray, setGray] = useState(true);
@@ -119,6 +119,7 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
         // older saves kept the full store name ("Digiplus Kota Kasablanka") and empty names: keep the better default
         if (saved.storeName && saved.storeName === `${defaults.storeName} ${defaults.location}`.trim()) delete saved.storeName;
         if (!saved.preparedBy) delete saved.preparedBy;
+        if (!saved.approvedBy?.trim()) delete saved.approvedBy;
         setHeader((h) => ({ ...h, ...saved }));
       }
     } catch {}
@@ -380,6 +381,7 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
           <label><span className="sd-label">Store Code</span><input className={field} value={header.storeCode} onChange={(e) => setH({ storeCode: e.target.value })} /></label>
           <label><span className="sd-label">Location</span><input className={field} value={header.location} onChange={(e) => setH({ location: e.target.value })} /></label>
           <label><span className="sd-label">PCRS No (opsional)</span><input className={field} value={header.pcrsNo} onChange={(e) => setH({ pcrsNo: e.target.value })} /></label>
+          <label><span className="sd-label">Sisa Saldo (otomatis)</span><input className={`${field} bg-slate-50 dark:bg-slate-800`} readOnly value={sisaSaldo(header.fund, t.grand).toLocaleString("id-ID")} title="Petty Cash Fund − total klaim; kalau minus ditulis 0" /></label>
           <label><span className="sd-label">Petty Cash Fund</span><input inputMode="numeric" className={field} value={header.fund ? header.fund.toLocaleString("id-ID") : ""} onChange={(e) => setH({ fund: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></label>
           <label><span className="sd-label">Payment (Round)</span><input className={field} value={header.paymentRound} onChange={(e) => setH({ paymentRound: e.target.value })} /></label>
           <label><span className="sd-label">Prepared by (PIC)</span><input className={field} value={header.preparedBy} onChange={(e) => setH({ preparedBy: e.target.value })} /></label>
