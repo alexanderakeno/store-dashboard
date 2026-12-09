@@ -6,7 +6,7 @@ import { requireOwnerPage } from "@/lib/auth/session";
  * Markas AI — 3D mockup of the AI-agent team (boss room upstairs, store + office + stockroom, garden business).
  * The scene is a static page in /public/markas (behind the same login gate); store identity comes from env.
  * Owner only (ADMIN_NIK): hidden from the menu for everyone else, page and scene file redirect to /home.
- * Simulation only: it reads no sales or stock data.
+ * The store agents read /api/markas (owner-only, read-only brief of the dashboard data); Inn & Props is still a simulation.
  */
 export default async function MarkasPage() {
   await requireOwnerPage();
@@ -17,7 +17,7 @@ export default async function MarkasPage() {
       <PageIntro
         eyebrow={`${cfg.storeCode || "STORE"} • Markas AI`}
         title="Markas AI 3D"
-        desc="Mockup tim AI agent: ruang boss di atas, toko dengan kantor & stockroom, dan kebun Inn & Props. Masih simulasi, belum membaca data."
+        desc="Tim AI agent: ruang boss di atas, toko dengan kantor & stockroom, dan kebun Inn & Props. Agent toko membaca data asli dashboard (read-only); Inn & Props masih simulasi."
       />
       <iframe
         src={`/markas/index.html?${qs}`}
