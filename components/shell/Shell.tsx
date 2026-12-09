@@ -14,6 +14,7 @@ export interface ShellProps {
   storeName: string;
   userName: string;
   isAdmin: boolean;
+  isOwner: boolean;
   fixture: boolean;
 }
 
@@ -41,7 +42,7 @@ function useTrackView(path: string) {
 const FOLDED = new Set(["Target Fokus", "Administrasi", "Reporting"]);
 const isActive = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
-export function Shell({ children, storeCode, storeName, userName, isAdmin, fixture }: ShellProps) {
+export function Shell({ children, storeCode, storeName, userName, isAdmin, isOwner, fixture }: ShellProps) {
   const path = usePathname();
   const [open, setOpen] = useState(false); // mobile drawer
   const [collapsed, setCollapsed] = useState(false); // desktop
@@ -63,7 +64,7 @@ export function Shell({ children, storeCode, storeName, userName, isAdmin, fixtu
 
   return (
     <div className="sd-shell" data-collapsed={collapsed}>
-      <Sidebar open={open} onClose={() => setOpen(false)} onCollapse={toggleCollapsed} storeCode={storeCode} storeName={storeName} isAdmin={isAdmin} />
+      <Sidebar open={open} onClose={() => setOpen(false)} onCollapse={toggleCollapsed} storeCode={storeCode} storeName={storeName} isAdmin={isAdmin} isOwner={isOwner} />
       {open && <div className="sd-backdrop lg:hidden" onClick={() => setOpen(false)} />}
       <main className="sd-main">
         <Header storeCode={storeCode} userName={userName} isAdmin={isAdmin} fixture={fixture} onMenu={() => setOpen(true)} collapsed={collapsed} onExpand={toggleCollapsed} />
@@ -75,10 +76,10 @@ export function Shell({ children, storeCode, storeName, userName, isAdmin, fixtu
   );
 }
 
-function Sidebar({ open, onClose, onCollapse, storeCode, storeName, isAdmin }: { open: boolean; onClose: () => void; onCollapse: () => void; storeCode: string; storeName: string; isAdmin: boolean }) {
+function Sidebar({ open, onClose, onCollapse, storeCode, storeName, isAdmin, isOwner }: { open: boolean; onClose: () => void; onCollapse: () => void; storeCode: string; storeName: string; isAdmin: boolean; isOwner: boolean }) {
   const path = usePathname();
   const href = useHref();
-  const visible = (l: NavLink) => !l.adminOnly || isAdmin;
+  const visible = (l: NavLink) => (!l.adminOnly || isAdmin) && (!l.ownerOnly || isOwner);
   // on login / page load Target Fokus, Administrasi and Reporting start folded (arrow down), except the group of the
   // page being opened, so its active item stays visible
   const initialOpen = () => Object.fromEntries(NAV.filter(isGroup).map((g) => [g.label, !FOLDED.has(g.label) || g.items.some((l) => isActive(path, l.href))]));

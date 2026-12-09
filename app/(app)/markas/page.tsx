@@ -1,14 +1,15 @@
 import { appConfig } from "@/config/app";
 import { PageIntro } from "@/components/kit";
-import { requireSession } from "@/lib/auth/session";
+import { requireOwnerPage } from "@/lib/auth/session";
 
 /**
  * Markas AI — 3D mockup of the AI-agent team (boss room upstairs, store + office + stockroom, garden business).
  * The scene is a static page in /public/markas (behind the same login gate); store identity comes from env.
+ * Owner only (ADMIN_NIK): hidden from the menu for everyone else, page and scene file redirect to /home.
  * Simulation only: it reads no sales or stock data.
  */
 export default async function MarkasPage() {
-  await requireSession();
+  await requireOwnerPage();
   const cfg = appConfig();
   const qs = new URLSearchParams({ code: cfg.storeCode, store: cfg.storeName || cfg.appName, loc: cfg.storeLocation }).toString();
   return (
