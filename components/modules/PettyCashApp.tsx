@@ -206,7 +206,6 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
     setBusy("ai");
     // read every page with AI, one at a time; a page that is not a receipt is attached to the previous row
     const results: Array<{ p: SrcPage; r: Awaited<ReturnType<typeof readOne>> }> = new Array(added.length);
-    let next = 0;
     async function readOne(p: SrcPage) {
       setPage(p.id, { state: "read" });
       const image = await base64(new Blob([(await encode(p, 1_300_000, 0.7, false)).bytes as BlobPart], { type: "image/jpeg" }));
@@ -228,13 +227,32 @@ export function PettyCashApp({ defaults, today, ai }: { defaults: { storeName: s
       setPage(p.id, { state: "error", msg: last });
       return { error: last || "gagal dibaca" };
     }
-    // one page at a time: parallel requests run into the AI's per-minute limit and fail together
-    await Promise.all(Array.from({ length: Math.min(1, added.length) }, async () => {
-      while (next < added.length) {
-        const i = next++;
-        results[i] = { p: added[i], r: await readOne(added[i]) };
+    // 4 pages per AI call (free AI keys allow only a few calls a minute); a batch that fails or comes back
+    // incomplete is read again page by page, so a page never vanishes silently
+    const BATCH = 4;
+    type Read = Awaited<ReturnType<typeof readOne>>;
+    async function readBatch(group: SrcPage[]): Promise<Read[] | null> {
+      group.forEach((p) => setPage(p.id, { state: "read" }));
+      const images = await Promise.all(group.map(async (p) => base64(new Blob([(await encode(p, 1_000_000, 0.7, false)).bytes as BlobPart], { type: "image/jpeg" }))));
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, attempt * 12_000));
+        try {
+          const res = await postJson("/api/petty-cash/extract", { images });
+          const j = (await res.json().catch(() => ({}))) as { error?: string; items?: Read[] };
+          if (!res.ok || !Array.isArray(j.items) || j.items.length !== group.length) throw new Error(j.error ?? `HTTP ${res.status}`);
+          group.forEach((p, k) => setPage(p.id, { state: (j.items![k] as { isReceipt?: boolean }).isReceipt === false ? "skip" : "ok" }));
+          return j.items;
+        } catch {
+          // next attempt, then page by page
+        }
       }
-    }));
+      return null;
+    }
+    for (let i = 0; i < added.length; i += BATCH) {
+      const group = added.slice(i, i + BATCH);
+      const got = group.length > 1 ? await readBatch(group) : null;
+      for (let k = 0; k < group.length; k++) results[i + k] = { p: group[k], r: got ? got[k] : await readOne(group[k]) };
+    }
     const reads = results.map(({ p, r }): { pageId: string; read: PageRead } => ({
       pageId: p.id,
       read: "error" in r && r.error ? { error: r.error } : { isReceipt: r.isReceipt !== false, date: r.date ?? "", description: r.description ?? "", amount: r.amount ?? 0, uncertain: !!r.uncertain },
