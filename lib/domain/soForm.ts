@@ -20,6 +20,15 @@ export interface SoBrand {
 /** In-stock articles that are counted: no Apple, no Qoala / Koala protection, no provider products. */
 export const soRows = (rows: AccRow[]) => rows.filter((r) => (r.qty ?? 0) > 0 && !NOT_COUNTED.test(r.brand.trim()) && !isNonStock(r));
 
+/** Apple accessories in stock (incl. AirPods) — counted daily on a form of their own. */
+export const soAppleRows = (rows: AccRow[]) => rows.filter((r) => (r.qty ?? 0) > 0 && NOT_COUNTED.test(r.brand.trim()) && !isNonStock(r));
+
+/** The daily Apple form: one "brand" APPLE without a PIC (whoever is on duty counts and signs). */
+export function soApple(rows: AccRow[]): Array<SoBrand & { items: AccRow[] }> {
+  const items = soAppleRows(rows).sort((p, q) => p.category.localeCompare(q.category) || p.description.localeCompare(q.description) || p.article.localeCompare(q.article));
+  return items.length ? [{ brand: "APPLE", pic: "", articles: items.length, qty: items.reduce((a, r) => a + (r.qty ?? 0), 0), items }] : [];
+}
+
 /** Brands with stock, most units first, with their PIC from tab `PIC ACC` (by brand, case-insensitive). */
 export function soBrands(rows: AccRow[], pic: Record<string, string> | null | undefined): SoBrand[] {
   const by = new Map<string, SoBrand>();
@@ -37,6 +46,8 @@ export interface SoFormMeta {
   /** SOH date (dd/mm/yyyy) and print time shown on the form. */
   sohDate: string;
   printed: string;
+  /** Form title (default "FORM STOCK OPNAME FISIK - AKSESORIS"). */
+  title?: string;
 }
 
 export interface SoFormPick {
@@ -68,4 +79,4 @@ export function soPick(rows: AccRow[], pic: Record<string, string> | null | unde
 }
 
 /** "SO-ACC_UNIQ_20261208.pdf" */
-export const soFileName = (title: string, isoDate: string) => `SO-ACC_${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "Brand"}_${isoDate.replace(/-/g, "")}.pdf`;
+export const soFileName = (title: string, isoDate: string, prefix = "SO-ACC") => `${prefix}_${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "Brand"}_${isoDate.replace(/-/g, "")}.pdf`;
