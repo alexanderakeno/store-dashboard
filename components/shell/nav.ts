@@ -44,6 +44,7 @@ export const NAV: NavEntry[] = [
       { href: "/price-ticket", label: "Price Ticket", icon: "tag", color: "text-rose-400" },
       { href: "/promo-samsung", label: "Promo Samsung", icon: "tag", color: "text-sky-400" },
       { href: "/promo-pwp", label: "Promo PWP", icon: "tag", color: "text-emerald-400" },
+      { href: "/markas", label: "Markas AI 3D", icon: "sparkles", color: "text-orange-400" },
     ],
   },
   {

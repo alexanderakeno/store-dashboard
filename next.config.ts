@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
+      // the Markas AI 3D scene is a static page shown in an iframe on /markas (same origin only)
+      { source: "/markas/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];
   },
 };
