@@ -22,15 +22,15 @@ Aturan:
 - Invoice / nota marketplace (Shopee, Tokopedia) bisa 2 halaman: isi apa yang ada di halaman ini saja — halaman 1 biasanya tanggal + barang (total boleh 0), halaman terakhir biasanya hanya Total Pembayaran (date boleh "").
 - date = tanggal transaksi pada struk. Format Indonesia DD/MM/YYYY atau DD-MM-YYYY (hari dulu, lalu bulan); "Wed, 28-Oct-2026" = 2026-10-28. Baca TAHUN dengan teliti (struk tahun ini biasanya 2026); tahun 2 digit "26" = 2026.
 - merchant: nama singkat toko/platform, mis. "Snapy", "Shopee", "Tokopedia", "Transmart", "Paperclip", "Indomaret".
-- items: ringkas dalam bahasa Indonesia, maksimal ±8 kata, gabungkan barang dengan koma / "+", tanpa qty, ukuran, gramasi dan harga. Tulis nama barang yang umum, bukan singkatan di struk ("TAPE D FOAM 3M" = "Double tape foam 3M", "WPL KBL LEMON" = pembersih lantai). Merek boleh ditulis kalau jelas (Baygon, Vela, Kenko, HP 682).
-- Struk jasa print (Snapy dll.): tulis jasa print + bahan non-kertas saja ("Plastik laminating + print color A4", "Print color A3"); kertas (HVS, AC 260, art paper) tidak perlu ditulis.
+- items: SESIMPEL MUNGKIN, 1–3 kata nama barang yang umum dalam bahasa Indonesia, tanpa merek, qty, ukuran, warna, gramasi dan harga. Banyak barang sejenis → satu nama kelompok ("Alat kebersihan", "ATK"). Bukan singkatan struk ("WPL KBL LEMON" = pembersih lantai, "RON 88 PET 380ML" = air mineral).
+- Struk jasa print (Snapy dll.): "Print sticker", "Print foamboard A3", "Print color A3" — kertas / bahan tidak perlu ditulis.
+- Kwitansi pembayaran faktur (mis. PT Indomarco Adi Prima): date = tanggal kwitansi ("Date"), merchant "Indomarco", items "Pembayaran", total = Uang Sejumlah / Jumlah.
 - total = jumlah yang benar-benar dibayar (Grand Total / Total Pembayaran / Total Tagihan, termasuk ongkir, biaya layanan dan potongan voucher). Angka bulat Rupiah tanpa titik/koma. "47,152" atau "47.152" = 47152.
 - confident=false jika tanggal atau total tidak terbaca jelas.
-Contoh hasil yang benar dari form petty cash toko (items + merchant):
-- "Sticker A3 matte + print color A3" (Snapy) · "Plastik laminating + print color A4" (Snapy) · "Print color A3" (Snapy)
-- "Tas spunbond goodie bag" (Shopee) · "Amplop coklat + spidol whiteboard" (Shopee) · "Tisu gantung Vela" (Tokopedia)
-- "Tisu, pengharum, Baygon, pembersih kaca & lantai" (Transmart)
-- "Tape dispenser Kenko" (Paperclip) · "Tinta printer HP 682" (Paperclip) · "Double tape foam 3M" (Paperclip)`;
+Contoh hasil yang benar (items + merchant): "Sticky notes" (Paperclip) · "Lakban" (Shopee) · "Tas spunbond" (Shopee) · "Air mineral" (Transmart) · "Alat kebersihan" (Transmart) · "Print sticker" (Snapy) · "Penggaris besi" (Paperclip) · "Pembayaran" (Indomarco)`;
+
+/** Several pages in one request (fewer calls: the free AI tiers allow only a few requests a minute). */
+const batchPrompt = (n: number) => `${PROMPT.replace("Kamu membaca SATU foto", `Kamu membaca ${n} foto (berurutan, masing-masing SATU halaman)`).replace("Balas HANYA JSON (tanpa teks lain) dengan bentuk:", `Balas HANYA JSON array berisi tepat ${n} objek, urut sesuai foto, tiap objek berbentuk:`)}`;
 
 export interface Extracted {
   isReceipt: boolean;
@@ -77,7 +77,8 @@ export async function geminiModels(): Promise<string[]> {
   return listed?.models ?? GEMINI_MODELS;
 }
 
-export async function extractReceipt(jpegBase64: string): Promise<Extracted> {
+/** Ask the vision model about one or more JPEG pages; returns the raw text reply. */
+async function askAi(images: string[], prompt: string): Promise<string> {
   const p = aiProvider();
   if (!p) throw new Error("Pembacaan otomatis belum aktif: isi ANTHROPIC_API_KEY atau GEMINI_API_KEY di Vercel");
   let text = "";
@@ -87,8 +88,8 @@ export async function extractReceipt(jpegBase64: string): Promise<Extracted> {
       headers: { "content-type": "application/json", "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model: env("PETTY_CASH_AI_MODEL") || "claude-sonnet-5-5",
-        max_tokens: 400,
-        messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: jpegBase64 } }, { type: "text", text: PROMPT }] }],
+        max_tokens: 300 * images.length + 200,
+        messages: [{ role: "user", content: [...images.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })), { type: "text", text: prompt }] }],
       }),
       signal: AbortSignal.timeout(55_000),
     });
@@ -110,7 +111,7 @@ export async function extractReceipt(jpegBase64: string): Promise<Extracted> {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
         body: JSON.stringify({
-          contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: jpegBase64 } }, { text: PROMPT }] }],
+          contents: [{ parts: [...images.map((data) => ({ inline_data: { mime_type: "image/jpeg", data } })), { text: prompt }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0 },
         }),
         signal: AbortSignal.timeout(Math.max(8_000, Math.min(25_000, deadline - Date.now()))),
@@ -132,5 +133,20 @@ export async function extractReceipt(jpegBase64: string): Promise<Extracted> {
     const reply = j as GeminiReply | null;
     text = reply?.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
   }
-  return normalizeExtract(parseJson(text));
+  return text;
+}
+
+export async function extractReceipt(jpegBase64: string): Promise<Extracted> {
+  return normalizeExtract(parseJson(await askAi([jpegBase64], PROMPT)));
+}
+
+/** 2–4 pages in one call → one result per page (same order); throws when the reply does not match. */
+export async function extractReceipts(images: string[]): Promise<Extracted[]> {
+  if (images.length === 1) return [await extractReceipt(images[0])];
+  const text = await askAi(images, batchPrompt(images.length));
+  const m = text.match(/\[[\s\S]*\]/);
+  if (!m) throw new Error("AI tidak mengembalikan daftar");
+  const arr = JSON.parse(m[0]) as unknown[];
+  if (!Array.isArray(arr) || arr.length !== images.length) throw new Error(`AI membaca ${Array.isArray(arr) ? arr.length : 0} dari ${images.length} halaman`);
+  return arr.map((x) => normalizeExtract(x));
 }
