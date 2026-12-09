@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/token";
+import { normalizeNik } from "@/lib/domain/normalize";
 
 /** Optimistic auth gate: every route except /login and the login API needs a valid session. */
 export async function proxy(req: NextRequest) {
@@ -13,6 +14,11 @@ export async function proxy(req: NextRequest) {
     const url = new URL("/login", req.url);
     if (pathname !== "/" && pathname !== "/home") url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
+  }
+  // the Markas AI scene file is owner only (the /markas page checks this too)
+  if (pathname.startsWith("/markas/")) {
+    const owner = (process.env.ADMIN_NIK ?? "").trim();
+    if (!owner || session.role !== "admin" || session.nik !== (normalizeNik(owner) ?? owner)) return NextResponse.redirect(new URL("/home", req.url));
   }
   return NextResponse.next();
 }

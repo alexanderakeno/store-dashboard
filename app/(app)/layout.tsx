@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { appConfig } from "@/config/app";
-import { requireSession } from "@/lib/auth/session";
+import { isOwner, requireSession } from "@/lib/auth/session";
 import { Shell } from "@/components/shell/Shell";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         storeName={cfg.storeName || cfg.appName}
         userName={session.name}
         isAdmin={session.role === "admin"}
+        isOwner={isOwner(session)}
         fixture={cfg.dataSource === "fixture"}
       >
         {children}
