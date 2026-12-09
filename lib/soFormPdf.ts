@@ -124,7 +124,7 @@ class Doc {
 }
 
 function brandHeader(d: Doc, b: SoBrand, meta: SoFormMeta, cont: boolean) {
-  d.text("FORM STOCK OPNAME FISIK - AKSESORIS", M, d.y - 13, { font: d.bold, size: 13 });
+  d.text(meta.title ?? "FORM STOCK OPNAME FISIK - AKSESORIS", M, d.y - 13, { font: d.bold, size: 13 });
   d.text(meta.store, W - M, d.y - 13, { font: d.bold, size: 10, color: GREY, align: "r" });
   d.y -= 30;
   d.text(`Brand: ${b.brand}${cont ? " (lanjutan)" : ""}`, M, d.y, { font: d.bold, size: 10, maxW: 260 });

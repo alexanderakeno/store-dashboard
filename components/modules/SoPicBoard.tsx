@@ -41,7 +41,7 @@ function DownloadButton({ qs, label, className = "sd-btn primary w-full justify-
  * Stock opname accessories per PIC: one card per PIC (brands, articles, pcs, share) with its own PDF,
  * all PICs in one PDF, and (admin) the PIC setup — names, brand → PIC, even split.
  */
-export function SoPicBoard({ brands, staff, sohDate, isAdmin, suggestions }: { brands: SoBrand[]; staff: string[]; sohDate: string; isAdmin: boolean; suggestions: string[] }) {
+export function SoPicBoard({ brands, staff, sohDate, isAdmin, suggestions, apple }: { brands: SoBrand[]; staff: string[]; sohDate: string; isAdmin: boolean; suggestions: string[]; apple?: { articles: number; qty: number } | null }) {
   const [editing, setEditing] = useState(isAdmin && !staff.length);
   const articles = brands.reduce((a, b) => a + b.articles, 0);
   const qty = brands.reduce((a, b) => a + b.qty, 0);
@@ -66,9 +66,19 @@ export function SoPicBoard({ brands, staff, sohDate, isAdmin, suggestions }: { b
         ))}
       </div>
 
+      {apple && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-slate-900 bg-slate-900 p-4 text-white sm:flex-row sm:items-center dark:border-slate-600" aria-label="Form SO Apple harian">
+          <div className="min-w-0 flex-1">
+            <p className="font-black">Form SO Apple · harian</p>
+            <p className="text-xs text-slate-300">Aksesoris Apple (termasuk AirPods) · {nf.format(apple.articles)} artikel · {nf.format(apple.qty)} pcs · Qty Sistem = SOH {sohDate} · terpisah dari SO mingguan per PIC</p>
+          </div>
+          <DownloadButton qs="?apple=1" label="Download Form SO Apple (PDF)" className="sd-btn w-full justify-center sm:w-auto" />
+        </section>
+      )}
+
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-900">
         <div className="min-w-0 flex-1">
-          <p className="font-black">Semua PIC sekaligus</p>
+          <p className="font-black">Semua PIC sekaligus · mingguan</p>
           <p className="text-xs text-slate-500">1 PDF: ringkasan + form tiap brand, urut per PIC · Qty Sistem = SOH {sohDate} · tanpa Apple, Qoala/Koala &amp; provider</p>
         </div>
         <div className="flex gap-2">

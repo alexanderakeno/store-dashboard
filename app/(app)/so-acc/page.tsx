@@ -4,7 +4,7 @@ import { SoPicBoard } from "@/components/modules/SoPicBoard";
 import { appConfig } from "@/config/app";
 import { requireSession } from "@/lib/auth/session";
 import { accRows } from "@/lib/domain/accPrice";
-import { soRows } from "@/lib/domain/soForm";
+import { soApple, soRows } from "@/lib/domain/soForm";
 import { todayIn } from "@/lib/domain/period";
 import { dmy } from "@/lib/format";
 import { getAccPriceList } from "@/lib/accPrice";
@@ -45,13 +45,14 @@ export default async function SoAccPage() {
   }
   const rows = accRows(acc?.items ?? [], soh.items);
   const [{ brands, cfg }, suggestions] = await Promise.all([soBrandsWithPic(rows, today.slice(0, 7)), session.role === "admin" ? staffNames(today.slice(0, 7)) : Promise.resolve([])]);
+  const apple = soApple(rows)[0];
   return (
     <div className="sd-content">
       {intro}
       {soRows(rows).length === 0 ? (
         <Panel><EmptyBlock title="Stok aksesoris">Tidak ada stok aksesoris di SOH.</EmptyBlock></Panel>
       ) : (
-        <SoPicBoard brands={brands} staff={cfg.staff} sohDate={soh.date ? dmy(soh.date) : "terakhir"} isAdmin={session.role === "admin"} suggestions={suggestions} />
+        <SoPicBoard brands={brands} staff={cfg.staff} sohDate={soh.date ? dmy(soh.date) : "terakhir"} isAdmin={session.role === "admin"} suggestions={suggestions} apple={apple ? { articles: apple.articles, qty: apple.qty } : null} />
       )}
     </div>
   );

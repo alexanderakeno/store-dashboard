@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SO_SPV, soBrands, soFileName, soPick } from "../lib/domain/soForm";
+import { SO_SPV, soApple, soBrands, soFileName, soPick } from "../lib/domain/soForm";
 import { buildSoPdf } from "../lib/soFormPdf";
 import { PDFDocument } from "pdf-lib";
 import { parsePicAcc } from "../lib/parsers/extras";
@@ -52,4 +52,13 @@ test("SO form & SOH: Apple, Qoala/Koala protection and provider products are lef
   assert.equal(isNonStock({ article: "RSQXLM01R", description: "Rolling Square inCharge XL 2m Black" }), false);
   const rs = [r("APPLE", "APP1", 5), r("Telkomsel", "TSL1", 3), r("UNIQ", "UNQ9", 1), r("Lainnya", "KLAGOLD(24-10)", 2, 1, "PROTEKSI GOLD 24-10")];
   assert.deepEqual(soBrands(rs, null).map((b) => b.brand), ["UNIQ"]);
+});
+
+test("SO form Apple: daily form of its own — Apple accessories only, no PIC, own file name", () => {
+  const rs = [r("APPLE", "APP1", 5), r("Apple", "APP2", 2), r("APPLE", "APP0", 0), r("UNIQ", "UNQ9", 1), r("Telkomsel", "TSL1", 3)];
+  const a = soApple(rs);
+  assert.deepEqual(a.map((b) => [b.brand, b.pic, b.articles, b.qty, b.items.map((x) => x.article)]), [["APPLE", "", 2, 7, ["APP1", "APP2"]]]);
+  assert.equal(soApple([r("UNIQ", "U", 1)]).length, 0);
+  assert.equal(soFileName("Harian", "2026-12-09", "SO-APPLE"), "SO-APPLE_Harian_20261209.pdf");
+  assert.ok(!soBrands(rs, null).some((b) => /apple/i.test(b.brand)));
 });
