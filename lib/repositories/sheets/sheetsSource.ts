@@ -7,7 +7,7 @@ import { parseTargetStore } from "@/lib/parsers/targetStore";
 import type { MonthKey, TrafficEntry } from "@/types/domain";
 import type { AppRecord, AppUser, AuditEntry, DataSource, HistoryInput, HistorySummary, MonthEntry, MonthRaw, RecordKind, SourceCheck } from "../types";
 import type { MerchLine } from "@/types/domain";
-import { parseAccFocus, parseDashTarget, parsePromo, parseTracker, parseTrafficTab } from "@/lib/parsers/extras";
+import { parseAccFocus, parseDashTarget, parsePromo, parseStaffNotes, parseTracker, parseTrackerSummary, parseTrafficTab } from "@/lib/parsers/extras";
 import type { MonthExtras } from "@/types/extras";
 import type { SohSnapshot } from "@/types/soh";
 import type { PriceItem, PriceKind, PriceList } from "@/types/pricelist";
@@ -22,7 +22,7 @@ import type { PriceChange, PriceChangeType } from "@/lib/domain/priceHistory";
 import { ACCESS_EVENTS } from "@/types/access";
 
 /** Optional tabs of the monthly sheet. */
-export const EXTRA_TABS = { tracker: "CX&GR Tracker", promo: "Rekap Promo", traffic: "Traffic", accFocus: "Data - Akeno" } as const;
+export const EXTRA_TABS = { tracker: "CX&GR Tracker", promo: "Rekap Promo", traffic: "Traffic", accFocus: "Data - Akeno", monitoring: "Monitoring Staff" } as const;
 /** Characters of the DRA JSON per APP_DRA cell (Sheets allows 50,000). */
 const DRA_CHUNK = 45_000;
 /** Monthly file tab "Dashboard": the target table sits at B6:G17. */
@@ -188,7 +188,10 @@ export class SheetsSource implements DataSource {
       if (grids[EXTRA_TABS.tracker]) {
         extras.cx = parseTracker(grids[EXTRA_TABS.tracker], entry.month, "CX");
         extras.gr = parseTracker(grids[EXTRA_TABS.tracker], entry.month, "GR");
+        extras.nm = parseTracker(grids[EXTRA_TABS.tracker], entry.month, "NM");
+        extras.tryOn = parseTrackerSummary(grids[EXTRA_TABS.tracker], "Total Try On");
       }
+      if (grids[EXTRA_TABS.monitoring]) extras.staffNotes = parseStaffNotes(grids[EXTRA_TABS.monitoring]);
       if (grids[EXTRA_TABS.promo]) extras.promo = parsePromo(grids[EXTRA_TABS.promo]);
       if (grids[EXTRA_TABS.traffic]) extras.sheetTraffic = parseTrafficTab(grids[EXTRA_TABS.traffic], entry.month);
     } catch (e) {
