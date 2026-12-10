@@ -1,6 +1,7 @@
 import { EmptyBlock, PageIntro, Panel, Stat, achColor } from "@/components/kit";
 import { PageStatus } from "@/components/layout/PageStatus";
 import { linesIn, staffStats } from "@/lib/domain/extra";
+import { point } from "@/lib/domain/kpi";
 import { nameKey } from "@/lib/domain/normalize";
 import { monthStart } from "@/lib/domain/period";
 import { dateShort, monthLabel, num, pct, rpc } from "@/lib/format";
@@ -60,6 +61,17 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
     actual: sales.reduce((a, r) => a + r.actual, 0),
     byGroup: GROUPS.map((g, i) => ({ g, target: sales.reduce((a, r) => a + r.byGroup[i].target, 0), actual: sales.reduce((a, r) => a + r.byGroup[i].actual, 0) })),
   };
+
+  // 1b. Rank poin — same point system as the store (Apple/Android/ACC max 30, VAS 1 pt per 10% max 10)
+  const caps = s.rules.pointCaps;
+  const maxPoin = GROUPS.reduce((a, g) => a + caps[g], 0);
+  const poin = sales
+    .map((r) => {
+      const byGroup = r.byGroup.map((c) => point(c.actual, c.target, p.month, caps[c.g], s.rules.pointStepPct?.[c.g]));
+      return { name: r.name, byGroup, total: byGroup.reduce((a, b) => a + b, 0) };
+    })
+    .sort((a, b) => b.total - a.total);
+  const dec1 = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
   // 2. Service KPI — invoices from the raw Sales Person data, counts from CX&GR Tracker
   const ex = s.extras;
@@ -140,6 +152,31 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{rpc(c.target)}</td>, <td key={`${c.g}a`} className="n">{rpc(c.actual)}</td>, <AchCell key={`${c.g}p`} v={ratio(c.actual, c.target)} />])}
               </tr>
             </tfoot>
+          </table>
+        </div>
+      </Panel>
+
+      <Panel title="Rank Poin Staff" desc={`Sistem poin toko: ${GROUPS.map((g) => `${GROUP_LABEL[g]} maks ${caps[g]}`).join(" · ")} (total ${maxPoin}). Apple/Android/ACC = pencapaian ÷ target harian; VAS = 1 poin per 10% ach.`}>
+        <div className="sd-table-wrap">
+          <table className="sd-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Nama Staff</th>
+                {GROUPS.map((g) => <th key={g} className="n">{GROUP_LABEL[g]} ({caps[g]})</th>)}
+                <th className="n">Total Poin ({maxPoin})</th>
+              </tr>
+            </thead>
+            <tbody>
+              {poin.map((r, i) => (
+                <tr key={r.name}>
+                  <td className="n font-black">{i + 1}</td>
+                  <td className="font-bold whitespace-nowrap">{r.name}</td>
+                  {r.byGroup.map((v, k) => <td key={k} className="n" style={{ color: achColor((v / caps[GROUPS[k]]) * 100) }}>{dec1(v)}</td>)}
+                  <td className="n font-black" style={{ color: achColor((r.total / maxPoin) * 100) }}>{dec1(r.total)}</td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       </Panel>
