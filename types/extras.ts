@@ -48,9 +48,25 @@ export interface DashTarget {
   total: number[] | null;
 }
 
+/** One manual note of tab `Monitoring Staff` (section "Catatan Kesalahan Staff"). */
+export interface StaffNote {
+  date: string | null;
+  name: string;
+  category: string;
+  detail: string;
+  action: string;
+  status: string;
+}
+
 export interface MonthExtras {
   cx: Tracker | null;
   gr: Tracker | null;
+  /** New Member block of `CX&GR Tracker` (title "NM"). */
+  nm?: Tracker | null;
+  /** "Total Try On" per staff from the summary block of `CX&GR Tracker` (manual input). */
+  tryOn?: Record<string, number> | null;
+  /** Manual mistake log of tab `Monitoring Staff`. */
+  staffNotes?: StaffNote[] | null;
   promo: PromoBrand[] | null;
   sheetTraffic: TrafficEntry[];
   /** ACC Fokus incentive from tab `Data - Akeno` (null = tab/block not found). */
