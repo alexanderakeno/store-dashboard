@@ -1,4 +1,4 @@
-import { EmptyBlock, PageIntro, Panel, Stat, achColor } from "@/components/kit";
+import { EmptyBlock, PageIntro, Stat } from "@/components/kit";
 import { PageStatus } from "@/components/layout/PageStatus";
 import { linesIn, staffStats, timeGonePct } from "@/lib/domain/extra";
 import { point } from "@/lib/domain/kpi";
@@ -38,6 +38,14 @@ const SHEET_COLOR: Record<Group | "total", string> = { total: "#1f3864", Apple: 
 /** Full rupiah like the sheet: 1.317.984.000 */
 const full = (v: number) => Math.round(v).toLocaleString("id-ID");
 /** Whole percent like the sheet: 44% */
+const SERVICE_HEAD = [
+  { label: "CX", color: "#3d78c4" },
+  { label: "GOOGLE REVIEW", color: "#4e8a3a" },
+  { label: "NEW MEMBER", color: "#7b3fa0" },
+  { label: "TRY ON", color: "#c55a11" },
+];
+/** 2026-12-09 → 09/12/2026 like the sheet */
+const dmy = (iso: string) => iso.split("-").reverse().join("/");
 const pct0 = (v: number | null) => (v == null ? "–" : `${Math.round(v)}%`);
 
 export default async function KpiStaffPage({ searchParams }: { searchParams: SearchParams }) {
@@ -78,7 +86,8 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
       return { name: r.name, byGroup, total: byGroup.reduce((a, b) => a + b, 0) };
     })
     .sort((a, b) => b.total - a.total);
-  const dec1 = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+  /** One decimal always, like the sheet: 4,0 · 12,7 */
+  const dec1f = (v: number) => v.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   // 2. Service KPI — invoices from the raw Sales Person data, counts from CX&GR Tracker
   const ex = s.extras;
@@ -95,6 +104,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
     })
     .sort((a, b) => b.score - a.score);
   const sv = (k: "inv" | "cx" | "tryOn" | "gr" | "nm") => service.reduce((a, r) => a + r[k], 0);
+  const svTotals = (["cx", "gr", "nm", "tryOn"] as const).map((k) => ({ k, v: sv(k), ar: ratio(sv(k), sv("inv")) }));
   const best = service[0];
   const top = sales[0];
 
@@ -127,16 +137,16 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
           <span className="kpi-sheet-tg">TG {Math.round(tg)}%</span>
         </div>
         <div className="kpi-sheet-scroll">
-          <table>
+          <table className="s1">
             <thead>
               <tr>
                 <th className="c-rank" rowSpan={2}>Rank</th>
                 <th className="c-name" rowSpan={2}>Nama Staff</th>
-                <th colSpan={3} style={{ background: SHEET_COLOR.total }}>TOTAL</th>
-                {GROUPS.map((g) => <th key={g} colSpan={3} style={{ background: SHEET_COLOR[g] }}>{GROUP_LABEL[g].toUpperCase()}</th>)}
+                <th colSpan={3} className="gs" style={{ background: SHEET_COLOR.total }}>TOTAL</th>
+                {GROUPS.map((g) => <th key={g} colSpan={3} className="gs" style={{ background: SHEET_COLOR[g] }}>{GROUP_LABEL[g].toUpperCase()}</th>)}
               </tr>
               <tr className="sub">
-                {[0, ...GROUPS].map((g) => [<th key={`${g}t`}>Target</th>, <th key={`${g}a`}>Pencapaian</th>, <th key={`${g}p`}>% Ach</th>])}
+                {[0, ...GROUPS].map((g) => [<th key={`${g}t`} className="gs">Target</th>, <th key={`${g}a`}>Pencapaian</th>, <th key={`${g}p`}>% Ach</th>])}
               </tr>
             </thead>
             <tbody>
@@ -144,10 +154,10 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <tr key={r.name}>
                   <td className="c-rank n">{i + 1}</td>
                   <td className="c-name">{r.name}</td>
-                  <td className="n">{full(r.target)}</td>
+                  <td className="n gs">{full(r.target)}</td>
                   <td className="n">{full(r.actual)}</td>
                   <td className="n p">{pct0(r.ach)}</td>
-                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(c.ach)}</td>])}
+                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n gs">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(c.ach)}</td>])}
                 </tr>
               ))}
             </tbody>
@@ -155,109 +165,136 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
               <tr>
                 <td className="c-rank" />
                 <td className="c-name">TOTAL STAFF</td>
-                <td className="n">{full(salesFoot.target)}</td>
+                <td className="n gs">{full(salesFoot.target)}</td>
                 <td className="n">{full(salesFoot.actual)}</td>
                 <td className="n p">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
-                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(ratio(c.actual, c.target))}</td>])}
+                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n gs">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(ratio(c.actual, c.target))}</td>])}
               </tr>
             </tfoot>
           </table>
         </div>
-        <p className="kpi-sheet-note">Ranking berdasarkan % achievement total · TG = time gone s/d {dateShort(p.asOf)}. Geser tabel ke samping untuk melihat semua kategori.</p>
+        <p className="kpi-sheet-note">Ranking berdasarkan % achievement total · TG = time gone s/d {dateShort(p.asOf)}. Di HP, geser tabel ke samping untuk pindah kategori.</p>
       </section>
 
-      <Panel title="Rank Poin Staff" desc={`Sistem poin toko: ${GROUPS.map((g) => `${GROUP_LABEL[g]} maks ${caps[g]}`).join(" · ")} (total ${maxPoin}). Apple/Android/ACC = pencapaian ÷ target harian; VAS = 1 poin per 10% ach.`}>
-        <div className="sd-table-wrap">
-          <table className="sd-table">
+      <section className="kpi-sheet" aria-label="Rank Poin Staff">
+        <div className="kpi-sheet-bar">
+          <span>RANK POIN STAFF</span>
+        </div>
+        <div className="kpi-sheet-sub">
+          Sistem poin toko: {GROUPS.map((g) => `${GROUP_LABEL[g]} maks ${caps[g]}`).join(" · ")} (pencapaian ÷ target harian; VAS 1 poin per 10% ach) · Total maks {maxPoin}
+        </div>
+        <div className="kpi-sheet-scroll">
+          <table>
             <thead>
-              <tr>
-                <th>Rank</th>
-                <th>Nama Staff</th>
-                {GROUPS.map((g) => <th key={g} className="n">{GROUP_LABEL[g]} ({caps[g]})</th>)}
-                <th className="n">Total Poin ({maxPoin})</th>
+              <tr className="sub">
+                <th className="c-rank">Rank</th>
+                <th className="c-name">Nama Staff</th>
+                {GROUPS.map((g) => <th key={g}>{g === "ACC" ? <><span className="lg">Accessories</span><span className="sm">ACC</span></> : GROUP_LABEL[g]} ({caps[g]})</th>)}
+                <th>Total <span className="lg">Poin </span>({maxPoin})</th>
               </tr>
             </thead>
             <tbody>
               {poin.map((r, i) => (
                 <tr key={r.name}>
-                  <td className="n font-black">{i + 1}</td>
-                  <td className="font-bold whitespace-nowrap">{r.name}</td>
-                  {r.byGroup.map((v, k) => <td key={k} className="n" style={{ color: achColor((v / caps[GROUPS[k]]) * 100) }}>{dec1(v)}</td>)}
-                  <td className="n font-black" style={{ color: achColor((r.total / maxPoin) * 100) }}>{dec1(r.total)}</td>
+                  <td className="c-rank n">{i + 1}</td>
+                  <td className="c-name">{r.name}</td>
+                  {r.byGroup.map((v, k) => <td key={k} className="n">{dec1f(v)}</td>)}
+                  <td className="n p">{dec1f(r.total)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Panel>
+      </section>
 
-      <Panel title="2. KPI Service — CX, Google Review, New Member, Try On" desc="AR = jumlah ÷ total invoice staff (raw Sales Person). Skor = rata-rata 4 AR. Sumber jumlah: tab CX&GR Tracker.">
-        <div className="sd-table-wrap">
-          <table className="sd-table">
+      <section className="kpi-sheet" aria-label="2. KPI Service">
+        <div className="kpi-sheet-bar">
+          <span>2. KPI SERVICE — CX, GOOGLE REVIEW, NEW MEMBER, TRY ON <span className="kpi-sheet-light">(ranking berdasarkan Skor = rata-rata AR 4 KPI)</span></span>
+        </div>
+        <div className="kpi-sheet-scroll">
+          <table>
             <thead>
               <tr>
-                <th rowSpan={2}>Rank</th>
-                <th rowSpan={2}>Nama Staff</th>
-                <th rowSpan={2} className="n">Total Invoice</th>
-                {["CX", "Google Review", "New Member", "Try On"].map((h) => <th key={h} colSpan={2} className="text-center">{h}</th>)}
-                <th rowSpan={2} className="n">Skor KPI</th>
-                <th rowSpan={2} className="n">Kesalahan</th>
+                <th className="c-rank" rowSpan={2}>Rank</th>
+                <th className="c-name" rowSpan={2}>Nama Staff</th>
+                <th rowSpan={2} style={{ background: SHEET_COLOR.total }}>Total Invoice</th>
+                {SERVICE_HEAD.map((h) => <th key={h.label} colSpan={2} style={{ background: h.color }}>{h.label}</th>)}
+                <th rowSpan={2} style={{ background: SHEET_COLOR.total }}>Skor KPI</th>
+                <th rowSpan={2} style={{ background: SHEET_COLOR.total }}>Jumlah Kesalahan</th>
               </tr>
-              <tr>
-                {["cx", "gr", "nm", "to"].map((k) => [<th key={`${k}j`} className="n">Jumlah</th>, <th key={`${k}a`} className="n">AR</th>])}
+              <tr className="sub">
+                {SERVICE_HEAD.map((h) => [<th key={`${h.label}j`}>Jumlah</th>, <th key={`${h.label}a`}>AR</th>])}
               </tr>
             </thead>
             <tbody>
               {service.map((r, i) => (
                 <tr key={r.name}>
-                  <td className="n font-black">{i + 1}</td>
-                  <td className="font-bold whitespace-nowrap">{r.name}</td>
+                  <td className="c-rank n">{i + 1}</td>
+                  <td className="c-name">{r.name}</td>
                   <td className="n">{num(r.inv)}</td>
-                  {[r.cx, r.gr, r.nm, r.tryOn].map((v, k) => [<td key={`${k}j`} className="n">{num(v)}</td>, <td key={`${k}a`} className="n">{pct(r.ars[k])}</td>])}
-                  <td className="n font-bold">{pct(r.score)}</td>
-                  <td className="n">{r.mistakes ? <span className="sd-badge rose">{r.mistakes}</span> : "0"}</td>
+                  {[r.cx, r.gr, r.nm, r.tryOn].map((v, k) => [<td key={`${k}j`} className="n">{num(v)}</td>, <td key={`${k}a`} className="n">{pct0(r.ars[k])}</td>])}
+                  <td className="n p">{pct0(r.score)}</td>
+                  <td className="n">{num(r.mistakes)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <td />
-                <td>TOTAL</td>
+                <td className="c-rank" />
+                <td className="c-name">TOTAL TOKO</td>
                 <td className="n">{num(sv("inv"))}</td>
-                {(["cx", "gr", "nm", "tryOn"] as const).map((k) => [<td key={`${k}j`} className="n">{num(sv(k))}</td>, <td key={`${k}a`} className="n">{pct(ratio(sv(k), sv("inv")))}</td>])}
-                <td className="n">{pct(service.reduce((a, r) => a + r.score, 0) / (service.length || 1))}</td>
+                {svTotals.map((c) => [<td key={`${c.k}j`} className="n">{num(c.v)}</td>, <td key={`${c.k}a`} className="n">{pct0(c.ar)}</td>])}
+                <td className="n p">{pct0(svTotals.reduce((a, c) => a + (c.ar ?? 0), 0) / 4)}</td>
                 <td className="n">{num(notes.length)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
-        {!ex.nm && <p className="mt-3 text-xs text-slate-500">Blok New Member (judul &quot;NM&quot;) belum ada di tab CX&amp;GR Tracker bulan ini — New Member dihitung 0.</p>}
-        {!ex.tryOn && <p className="mt-1 text-xs text-slate-500">Kolom &quot;Total Try On&quot; tidak ditemukan di tab CX&amp;GR Tracker bulan ini — Try On dihitung 0.</p>}
-      </Panel>
+        <p className="kpi-sheet-note">
+          AR = jumlah ÷ total invoice staff (raw Sales Person). Sumber jumlah: tab CX&amp;GR Tracker.
+          {!ex.nm && <> Blok New Member (judul &quot;NM&quot;) belum ada di tab CX&amp;GR Tracker — New Member dihitung 0.</>}
+          {!ex.tryOn && <> Kolom &quot;Total Try On&quot; belum ada di tab CX&amp;GR Tracker — Try On dihitung 0.</>}
+        </p>
+      </section>
 
-      <Panel title="3. Catatan Kesalahan Staff" desc="Diisi manual di tab Monitoring Staff (Google Sheet).">
+      <section className="kpi-sheet" aria-label="3. Catatan Kesalahan Staff">
+        <div className="kpi-sheet-bar">
+          <span>3. CATATAN KESALAHAN STAFF</span>
+        </div>
         {notes.length ? (
-          <div className="sd-table-wrap">
-            <table className="sd-table">
-              <thead><tr><th>Tanggal</th><th>Nama Staff</th><th>Kategori</th><th>Detail</th><th>Tindakan / Coaching</th><th>Status</th></tr></thead>
+          <div className="kpi-sheet-scroll">
+            <table className="kpi-notes">
+              <thead>
+                <tr className="sub">
+                  <th className="c-rank">No</th>
+                  <th>Tanggal</th>
+                  <th>Nama Staff</th>
+                  <th>Kategori Kesalahan</th>
+                  <th>Detail Kesalahan</th>
+                  <th>Tindakan / Coaching</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
               <tbody>
                 {notes.map((n, i) => (
                   <tr key={i}>
-                    <td className="whitespace-nowrap">{n.date ? dateShort(n.date) : "–"}</td>
-                    <td className="font-bold whitespace-nowrap">{n.name}</td>
+                    <td className="c-rank n">{i + 1}</td>
+                    <td className="n">{n.date ? dmy(n.date) : "–"}</td>
+                    <td className="nm">{n.name}</td>
                     <td>{n.category}</td>
-                    <td>{n.detail}</td>
-                    <td>{n.action}</td>
-                    <td><span className={`sd-badge ${/selesai/i.test(n.status) ? "green" : "amber"}`}>{n.status || "Open"}</span></td>
+                    <td className="wrap">{n.detail}</td>
+                    <td className="wrap">{n.action}</td>
+                    <td>{n.status || "Open"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Belum ada catatan kesalahan untuk {monthLabel(p.month)}.</p>
+          <p className="kpi-sheet-note">Belum ada catatan kesalahan untuk {monthLabel(p.month)}.</p>
         )}
-      </Panel>
+        <p className="kpi-sheet-note">Diisi manual di tab Monitoring Staff (Google Sheet).</p>
+      </section>
     </div>
   );
 }
