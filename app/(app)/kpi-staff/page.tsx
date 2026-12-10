@@ -1,6 +1,6 @@
 import { EmptyBlock, PageIntro, Panel, Stat, achColor } from "@/components/kit";
 import { PageStatus } from "@/components/layout/PageStatus";
-import { linesIn, staffStats } from "@/lib/domain/extra";
+import { linesIn, staffStats, timeGonePct } from "@/lib/domain/extra";
 import { point } from "@/lib/domain/kpi";
 import { nameKey } from "@/lib/domain/normalize";
 import { monthStart } from "@/lib/domain/period";
@@ -33,6 +33,13 @@ function recordTotal(r: Record<string, number> | null | undefined, full: string)
 
 const ratio = (a: number, b: number) => (b ? (a / b) * 100 : null);
 
+/** Header colours of the "Monitoring Staff" sheet table. */
+const SHEET_COLOR: Record<Group | "total", string> = { total: "#1f3864", Apple: "#3a3a3a", Android: "#4e8a3a", ACC: "#b8860b", VAS: "#7b3fa0" };
+/** Full rupiah like the sheet: 1.317.984.000 */
+const full = (v: number) => Math.round(v).toLocaleString("id-ID");
+/** Whole percent like the sheet: 44% */
+const pct0 = (v: number | null) => (v == null ? "–" : `${Math.round(v)}%`);
+
 export default async function KpiStaffPage({ searchParams }: { searchParams: SearchParams }) {
   const p = await loadPage(searchParams);
   if (p.state !== "ok") return <PageStatus title="KPI Staff" p={p} />;
@@ -54,7 +61,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
       const actual = st.totals.sales;
       return { name: st.name, target, actual, ach: ratio(actual, target), byGroup, invoices: st.totals.invoices };
     })
-    .filter((r) => r.target > 0 || r.actual > 0)
+    .filter((r) => r.target > 0)
     .sort((a, b) => (b.ach ?? -1) - (a.ach ?? -1));
   const salesFoot = {
     target: sales.reduce((a, r) => a + r.target, 0),
@@ -99,9 +106,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
       </div>
     );
 
-  const AchCell = ({ v }: { v: number | null }) => (
-    <td className="n font-bold" style={{ color: achColor(v) }}>{pct(v)}</td>
-  );
+  const tg = timeGonePct(p.month, p.asOf);
 
   return (
     <div className="sd-content">
@@ -116,45 +121,50 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
         <Stat label="Catatan Kesalahan" value={num(notes.length)} tone="amber" sub={`bulan ${monthLabel(p.month)}`} />
       </div>
 
-      <Panel title="1. Pencapaian Sales vs Target per Kategori" desc="Ranking berdasarkan % achievement total.">
-        <div className="sd-table-wrap">
-          <table className="sd-table">
+      <section className="kpi-sheet" aria-label="1. Pencapaian Sales vs Target per Kategori">
+        <div className="kpi-sheet-bar">
+          <span>1. PENCAPAIAN SALES vs TARGET PER KATEGORI</span>
+          <span className="kpi-sheet-tg">TG {Math.round(tg)}%</span>
+        </div>
+        <div className="kpi-sheet-scroll">
+          <table>
             <thead>
               <tr>
-                <th rowSpan={2}>Rank</th>
-                <th rowSpan={2}>Nama Staff</th>
-                <th colSpan={3} className="text-center">Total</th>
-                {GROUPS.map((g) => <th key={g} colSpan={3} className="text-center">{GROUP_LABEL[g]}</th>)}
+                <th className="c-rank" rowSpan={2}>Rank</th>
+                <th className="c-name" rowSpan={2}>Nama Staff</th>
+                <th colSpan={3} style={{ background: SHEET_COLOR.total }}>TOTAL</th>
+                {GROUPS.map((g) => <th key={g} colSpan={3} style={{ background: SHEET_COLOR[g] }}>{GROUP_LABEL[g].toUpperCase()}</th>)}
               </tr>
-              <tr>
-                {[0, ...GROUPS].map((g) => [<th key={`${g}t`} className="n">Target</th>, <th key={`${g}a`} className="n">Pencapaian</th>, <th key={`${g}p`} className="n">% Ach</th>])}
+              <tr className="sub">
+                {[0, ...GROUPS].map((g) => [<th key={`${g}t`}>Target</th>, <th key={`${g}a`}>Pencapaian</th>, <th key={`${g}p`}>% Ach</th>])}
               </tr>
             </thead>
             <tbody>
               {sales.map((r, i) => (
                 <tr key={r.name}>
-                  <td className="n font-black">{i + 1}</td>
-                  <td className="font-bold whitespace-nowrap">{r.name}</td>
-                  <td className="n">{rpc(r.target)}</td>
-                  <td className="n">{rpc(r.actual)}</td>
-                  <AchCell v={r.ach} />
-                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{rpc(c.target)}</td>, <td key={`${c.g}a`} className="n">{rpc(c.actual)}</td>, <AchCell key={`${c.g}p`} v={c.ach} />])}
+                  <td className="c-rank n">{i + 1}</td>
+                  <td className="c-name">{r.name}</td>
+                  <td className="n">{full(r.target)}</td>
+                  <td className="n">{full(r.actual)}</td>
+                  <td className="n p">{pct0(r.ach)}</td>
+                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(c.ach)}</td>])}
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <td />
-                <td>TOTAL STAFF</td>
-                <td className="n">{rpc(salesFoot.target)}</td>
-                <td className="n">{rpc(salesFoot.actual)}</td>
-                <AchCell v={ratio(salesFoot.actual, salesFoot.target)} />
-                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{rpc(c.target)}</td>, <td key={`${c.g}a`} className="n">{rpc(c.actual)}</td>, <AchCell key={`${c.g}p`} v={ratio(c.actual, c.target)} />])}
+                <td className="c-rank" />
+                <td className="c-name">TOTAL STAFF</td>
+                <td className="n">{full(salesFoot.target)}</td>
+                <td className="n">{full(salesFoot.actual)}</td>
+                <td className="n p">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
+                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(ratio(c.actual, c.target))}</td>])}
               </tr>
             </tfoot>
           </table>
         </div>
-      </Panel>
+        <p className="kpi-sheet-note">Ranking berdasarkan % achievement total · TG = time gone s/d {dateShort(p.asOf)}. Geser tabel ke samping untuk melihat semua kategori.</p>
+      </section>
 
       <Panel title="Rank Poin Staff" desc={`Sistem poin toko: ${GROUPS.map((g) => `${GROUP_LABEL[g]} maks ${caps[g]}`).join(" · ")} (total ${maxPoin}). Apple/Android/ACC = pencapaian ÷ target harian; VAS = 1 poin per 10% ach.`}>
         <div className="sd-table-wrap">
