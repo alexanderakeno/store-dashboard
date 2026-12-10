@@ -71,7 +71,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
       const tryOn = recordTotal(ex.tryOn, r.name);
       const gr = trackerTotal(ex.gr, r.name, p.asOf);
       const nm = trackerTotal(ex.nm, r.name, p.asOf);
-      const ars = [ratio(cx, inv), ratio(tryOn, inv), ratio(gr, inv), ratio(nm, inv)].map((x) => x ?? 0);
+      const ars = [ratio(cx, inv), ratio(gr, inv), ratio(nm, inv), ratio(tryOn, inv)].map((x) => x ?? 0);
       return { name: r.name, inv, cx, tryOn, gr, nm, ars, score: ars.reduce((a, b) => a + b, 0) / 4, mistakes: notes.filter((n) => shortMatch(r.name, n.name) || shortMatch(n.name, r.name)).length };
     })
     .sort((a, b) => b.score - a.score);
@@ -95,7 +95,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
     <div className="sd-content">
       <PageIntro
         title="KPI Staff"
-        desc={`Ranking pencapaian sales vs target per kategori dan KPI service (CX, Try On, Google Review, New Member) · ${monthLabel(p.month)} s/d ${dateShort(p.asOf)}. Invoice dihitung dari raw Sales Person.`}
+        desc={`Ranking pencapaian sales vs target per kategori dan KPI service (CX, Google Review, New Member, Try On) · ${monthLabel(p.month)} s/d ${dateShort(p.asOf)}. Invoice dihitung dari raw Sales Person.`}
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Ach Total Staff" value={pct(ratio(salesFoot.actual, salesFoot.target))} tone="blue" sub={`${rpc(salesFoot.actual)} / ${rpc(salesFoot.target)}`} />
@@ -144,7 +144,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
         </div>
       </Panel>
 
-      <Panel title="2. KPI Service — CX, Try On, Google Review, New Member" desc="AR = jumlah ÷ total invoice staff (raw Sales Person). Skor = rata-rata 4 AR. Sumber jumlah: tab CX&GR Tracker.">
+      <Panel title="2. KPI Service — CX, Google Review, New Member, Try On" desc="AR = jumlah ÷ total invoice staff (raw Sales Person). Skor = rata-rata 4 AR. Sumber jumlah: tab CX&GR Tracker.">
         <div className="sd-table-wrap">
           <table className="sd-table">
             <thead>
@@ -152,12 +152,12 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <th rowSpan={2}>Rank</th>
                 <th rowSpan={2}>Nama Staff</th>
                 <th rowSpan={2} className="n">Total Invoice</th>
-                {["CX", "Try On", "Google Review", "New Member"].map((h) => <th key={h} colSpan={2} className="text-center">{h}</th>)}
+                {["CX", "Google Review", "New Member", "Try On"].map((h) => <th key={h} colSpan={2} className="text-center">{h}</th>)}
                 <th rowSpan={2} className="n">Skor KPI</th>
                 <th rowSpan={2} className="n">Kesalahan</th>
               </tr>
               <tr>
-                {["cx", "to", "gr", "nm"].map((k) => [<th key={`${k}j`} className="n">Jumlah</th>, <th key={`${k}a`} className="n">AR</th>])}
+                {["cx", "gr", "nm", "to"].map((k) => [<th key={`${k}j`} className="n">Jumlah</th>, <th key={`${k}a`} className="n">AR</th>])}
               </tr>
             </thead>
             <tbody>
@@ -166,7 +166,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                   <td className="n font-black">{i + 1}</td>
                   <td className="font-bold whitespace-nowrap">{r.name}</td>
                   <td className="n">{num(r.inv)}</td>
-                  {[r.cx, r.tryOn, r.gr, r.nm].map((v, k) => [<td key={`${k}j`} className="n">{num(v)}</td>, <td key={`${k}a`} className="n">{pct(r.ars[k])}</td>])}
+                  {[r.cx, r.gr, r.nm, r.tryOn].map((v, k) => [<td key={`${k}j`} className="n">{num(v)}</td>, <td key={`${k}a`} className="n">{pct(r.ars[k])}</td>])}
                   <td className="n font-bold">{pct(r.score)}</td>
                   <td className="n">{r.mistakes ? <span className="sd-badge rose">{r.mistakes}</span> : "0"}</td>
                 </tr>
@@ -177,7 +177,7 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <td />
                 <td>TOTAL</td>
                 <td className="n">{num(sv("inv"))}</td>
-                {(["cx", "tryOn", "gr", "nm"] as const).map((k) => [<td key={`${k}j`} className="n">{num(sv(k))}</td>, <td key={`${k}a`} className="n">{pct(ratio(sv(k), sv("inv")))}</td>])}
+                {(["cx", "gr", "nm", "tryOn"] as const).map((k) => [<td key={`${k}j`} className="n">{num(sv(k))}</td>, <td key={`${k}a`} className="n">{pct(ratio(sv(k), sv("inv")))}</td>])}
                 <td className="n">{pct(service.reduce((a, r) => a + r.score, 0) / (service.length || 1))}</td>
                 <td className="n">{num(notes.length)}</td>
               </tr>
