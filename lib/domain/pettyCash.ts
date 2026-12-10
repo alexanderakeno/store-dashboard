@@ -90,6 +90,14 @@ export function totals(rows: PcRow[]): { byAccount: Record<PcAccount, number>; g
   return { byAccount, grand: Object.values(byAccount).reduce((s, v) => s + v, 0) };
 }
 
+/** Sisa Saldo on the form: fund − claim, never below 0 (a claim above the fund leaves 0). */
+export function sisaSaldo(fund: number, grand: number): number {
+  return Math.max(0, Math.round(fund) - Math.round(grand));
+}
+
+/** OIC who approves the claim (prefilled on the form; can be changed on the device). */
+export const PC_DEFAULT_OIC = "Andri Wiyoga";
+
 /** The month most rows fall in ("2026-10"), for the file name. */
 export function mainMonth(rows: PcRow[], fallback: string): string {
   const c: Record<string, number> = {};

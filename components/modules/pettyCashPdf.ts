@@ -1,6 +1,6 @@
 "use client";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { PC_ACCOUNTS, dmySlash, numForm, rpForm, shortDate, totals, type PcHeader, type PcRow } from "@/lib/domain/pettyCash";
+import { PC_ACCOUNTS, dmySlash, numForm, rpForm, shortDate, sisaSaldo, totals, type PcHeader, type PcRow } from "@/lib/domain/pettyCash";
 
 /** Standard PDF fonts only speak WinAnsi: drop anything else (emoji, CJK …). */
 const safe = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff]/g, "");
@@ -110,7 +110,7 @@ function drawForm(c: Ctx, h: PcHeader, rows: PcRow[], pcrsDate: string) {
   text(rpForm(t.grand), 3, R_GT, { font: bold, align: "r" });
   text("Total", 5, R_GT, { font: bold, align: "r" });
   PC_ACCOUNTS.forEach((a, i) => text(rpForm(t.byAccount[a.key]), 6 + i, R_GT, { font: bold, align: "r" }));
-  const left: Array<[string, string, boolean]> = [["Payment (Round)", h.paymentRound || "-", false], ["Petty Cash Fund", numForm(h.fund), true], ["PC in proses", h.inProcess || "-", false], ["Sisa Saldo", numForm(h.fund), true]];
+  const left: Array<[string, string, boolean]> = [["Payment (Round)", h.paymentRound || "-", false], ["Petty Cash Fund", numForm(h.fund), true], ["PC in proses", h.inProcess || "-", false], ["Sisa Saldo", numForm(sisaSaldo(h.fund, totals(rows).grand)), true]];
   left.forEach(([label, val, right], i) => {
     const r = R_GT + 1 + i;
     text(label, 0, r, { font: bold, span: 2 });

@@ -102,3 +102,11 @@ test("Oktober file from the dashboard: misread years fixed, 2-page Shopee invoic
   ]);
   assert.ok(rows.every((r) => r.account === "sundries"));
 });
+
+test("petty cash: Sisa Saldo = fund − claim, 0 when the claim is bigger", async () => {
+  const { sisaSaldo, PC_DEFAULT_OIC } = await import("../lib/domain/pettyCash");
+  assert.equal(sisaSaldo(500_000, 1_583_596), 0);
+  assert.equal(sisaSaldo(500_000, 320_000), 180_000);
+  assert.equal(sisaSaldo(500_000, 500_000), 0);
+  assert.equal(PC_DEFAULT_OIC, "Andri Wiyoga");
+});
