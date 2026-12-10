@@ -543,10 +543,28 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
 .kpi-sheet thead .c-rank, .kpi-sheet thead .c-name { z-index: 2; }
 .kpi-sheet td.c-rank { text-align: center; }
 .kpi-sheet-note { margin: 0; padding: 8px 14px; font-size: 12px; color: var(--block-text-secondary); border-top: 1px solid var(--block-border); }
+.kpi-sheet-sub { padding: 7px 14px; background: #1f3864; color: #fff; font-size: 12.5px; font-weight: 700; border-top: 1px solid #ffffff2e; }
+.kpi-sheet-light { font-weight: 600; opacity: .85; }
+.kpi-sheet .sm { display: none; }
+.kpi-sheet table.kpi-notes td { background: color-mix(in srgb, #f6c94e 22%, var(--block-surface)) !important; font-weight: 600; }
+.kpi-sheet table.kpi-notes td.nm { font-weight: 800; }
+.kpi-sheet table.kpi-notes td.wrap { white-space: normal; min-width: 220px; }
+.kpi-sheet-note + .kpi-sheet-note { border-top: 0; padding-top: 0; }
 @media (max-width: 640px) {
-  .kpi-sheet-bar { font-size: 13px; padding: 9px 12px; }
-  .kpi-sheet table { font-size: 12px; }
-  .kpi-sheet th, .kpi-sheet td { padding: 6px 8px; }
-  .kpi-sheet .c-rank { width: 44px; min-width: 44px; padding-left: 4px; padding-right: 4px; }
-  .kpi-sheet .c-name { left: 44px; min-width: 112px; max-width: 112px; white-space: normal; line-height: 1.2; }
+  .kpi-sheet-bar { font-size: 12.5px; padding: 9px 10px; }
+  .kpi-sheet-sub { font-size: 11px; padding: 6px 10px; }
+  .kpi-sheet table { font-size: 11px; }
+  .kpi-sheet th, .kpi-sheet td { padding: 6px 5px; }
+  .kpi-sheet th { white-space: normal; }
+  .kpi-sheet .c-rank { width: 28px; min-width: 28px; max-width: 28px; padding-left: 2px; padding-right: 2px; }
+  .kpi-sheet .c-name { left: 28px; min-width: 84px; max-width: 84px; white-space: normal; line-height: 1.2; }
+  .kpi-sheet thead tr th.c-rank { font-size: 9px; padding-left: 0; padding-right: 0; }
+  .kpi-sheet table.s1 tr.sub th { white-space: nowrap; }
+  .kpi-sheet .lg { display: none; }
+  .kpi-sheet .sm { display: inline; }
+  /* swipe = jump one category (Total / Apple / Android / ACC / VAS) */
+  .kpi-sheet-scroll { scroll-snap-type: x mandatory; scroll-padding-left: 112px; }
+  .kpi-sheet .gs { scroll-snap-align: start; }
+  .kpi-sheet table.kpi-notes td.wrap { min-width: 170px; }
 }
+
