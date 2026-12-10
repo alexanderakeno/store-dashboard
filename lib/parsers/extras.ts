@@ -1,6 +1,6 @@
 import type { MonthKey, TrafficEntry } from "@/types/domain";
 import { isSheetError } from "./controlSheet";
-import type { AccFocusBoard, AccFocusCell, DashTarget, PromoBrand, Tracker, TrackerDay } from "@/types/extras";
+import type { AccFocusBoard, AccFocusCell, DashTarget, PromoBrand, StaffNote, Tracker, TrackerDay } from "@/types/extras";
 import { normalizeText, parseDate, parseNumber } from "@/lib/domain/normalize";
 import type { Grid } from "./controlSheet";
 
@@ -55,6 +55,59 @@ function readTracker(grid: Grid, hr: number, dc: number, month: MonthKey, title:
     days.push({ date, byStaff, total: totalCol >= 0 ? parseNumber(row[totalCol]) || sum : sum, invoices: invCol >= 0 ? parseNumber(row[invCol]) : null });
   }
   return { title, staff: staffCols.map((s) => s.name), days };
+}
+
+/**
+ * Summary block of `CX&GR Tracker` with a header `Name | <label> | Total Invoice | AR`
+ * (e.g. "Total Try On"). Returns value per staff name, stopping at "Total Store" / an empty name.
+ */
+export function parseTrackerSummary(grid: Grid, label: string): Record<string, number> | null {
+  const want = label.toLowerCase();
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r] ?? [];
+    for (let c = 1; c < row.length; c++) {
+      if (low(row[c]) !== want || low(row[c - 1]) !== "name") continue;
+      const out: Record<string, number> = {};
+      for (let k = r + 1; k < grid.length; k++) {
+        const name = t(grid[k]?.[c - 1]);
+        if (!name || /^total/i.test(name)) break;
+        out[name] = parseNumber(grid[k]?.[c]);
+      }
+      return out;
+    }
+  }
+  return null;
+}
+
+/**
+ * Tab `Monitoring Staff`, section "Catatan Kesalahan Staff": header row
+ * `No | Tanggal | Nama Staff | Kategori Kesalahan | Detail Kesalahan | Tindakan / Coaching | Status`
+ * (merged cells allowed), one note per row. Empty rows are skipped.
+ */
+export function parseStaffNotes(grid: Grid): StaffNote[] | null {
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r] ?? [];
+    const col = (name: string) => row.findIndex((v) => low(v).startsWith(name));
+    const cDate = col("tanggal"), cName = col("nama staff"), cCat = col("kategori kesalahan");
+    if (cDate < 0 || cName < 0 || cCat < 0) continue;
+    const cDet = col("detail"), cAct = col("tindakan"), cSt = col("status");
+    const out: StaffNote[] = [];
+    for (let k = r + 1; k < grid.length; k++) {
+      const x = grid[k] ?? [];
+      const name = t(x[cName]);
+      if (!name) continue;
+      out.push({
+        date: parseDate(x[cDate], { slashOrder: "DMY" }),
+        name,
+        category: t(x[cCat]),
+        detail: cDet >= 0 ? t(x[cDet]) : "",
+        action: cAct >= 0 ? t(x[cAct]) : "",
+        status: cSt >= 0 ? t(x[cSt]) : "",
+      });
+    }
+    return out;
+  }
+  return null;
 }
 
 /**
