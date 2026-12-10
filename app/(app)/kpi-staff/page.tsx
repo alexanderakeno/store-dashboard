@@ -1,5 +1,6 @@
 import { EmptyBlock, PageIntro, Stat } from "@/components/kit";
 import { PageStatus } from "@/components/layout/PageStatus";
+import { SheetTabs } from "@/components/modules/SheetTabs";
 import { linesIn, staffStats, timeGonePct } from "@/lib/domain/extra";
 import { point } from "@/lib/domain/kpi";
 import { nameKey } from "@/lib/domain/normalize";
@@ -39,11 +40,17 @@ const SHEET_COLOR: Record<Group | "total", string> = { total: "#1f3864", Apple: 
 const full = (v: number) => Math.round(v).toLocaleString("id-ID");
 /** Whole percent like the sheet: 44% */
 const SERVICE_HEAD = [
-  { label: "CX", color: "#3d78c4" },
-  { label: "GOOGLE REVIEW", color: "#4e8a3a" },
-  { label: "NEW MEMBER", color: "#7b3fa0" },
-  { label: "TRY ON", color: "#c55a11" },
+  { key: "cx", label: "CX", short: "CX", color: "#3d78c4" },
+  { key: "gr", label: "GOOGLE REVIEW", short: "Review", color: "#4e8a3a" },
+  { key: "nm", label: "NEW MEMBER", short: "Member", color: "#7b3fa0" },
+  { key: "to", label: "TRY ON", short: "Try On", color: "#c55a11" },
 ];
+/** Phone tabs: table 1 shows one category, table 2 one KPI (+ Skor). */
+const SALES_TABS = [
+  { key: "total", label: "Total", color: SHEET_COLOR.total },
+  ...GROUPS.map((g) => ({ key: g, label: g === "ACC" ? "ACC" : GROUP_LABEL[g], color: SHEET_COLOR[g] })),
+];
+const SERVICE_TABS = [...SERVICE_HEAD.map((h) => ({ key: h.key, label: h.short, color: h.color })), { key: "etc", label: "Invoice", color: SHEET_COLOR.total }];
 /** 2026-12-09 → 09/12/2026 like the sheet */
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 const pct0 = (v: number | null) => (v == null ? "–" : `${Math.round(v)}%`);
@@ -136,17 +143,18 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
           <span>1. PENCAPAIAN SALES vs TARGET PER KATEGORI</span>
           <span className="kpi-sheet-tg">TG {Math.round(tg)}%</span>
         </div>
+        <SheetTabs tabs={SALES_TABS}>
         <div className="kpi-sheet-scroll">
           <table className="s1">
             <thead>
               <tr>
                 <th className="c-rank" rowSpan={2}>Rank</th>
                 <th className="c-name" rowSpan={2}>Nama Staff</th>
-                <th colSpan={3} className="gs" style={{ background: SHEET_COLOR.total }}>TOTAL</th>
-                {GROUPS.map((g) => <th key={g} colSpan={3} className="gs" style={{ background: SHEET_COLOR[g] }}>{GROUP_LABEL[g].toUpperCase()}</th>)}
+                <th colSpan={3} data-g="total" style={{ background: SHEET_COLOR.total }}>TOTAL</th>
+                {GROUPS.map((g) => <th key={g} colSpan={3} data-g={g} style={{ background: SHEET_COLOR[g] }}>{GROUP_LABEL[g].toUpperCase()}</th>)}
               </tr>
               <tr className="sub">
-                {[0, ...GROUPS].map((g) => [<th key={`${g}t`} className="gs">Target</th>, <th key={`${g}a`}>Pencapaian</th>, <th key={`${g}p`}>% Ach</th>])}
+                {(["total", ...GROUPS] as const).map((g) => [<th key={`${g}t`} data-g={g}>Target</th>, <th key={`${g}a`} data-g={g}>Pencapaian</th>, <th key={`${g}p`} data-g={g}>% Ach</th>])}
               </tr>
             </thead>
             <tbody>
@@ -154,10 +162,10 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <tr key={r.name}>
                   <td className="c-rank n">{i + 1}</td>
                   <td className="c-name">{r.name}</td>
-                  <td className="n gs">{full(r.target)}</td>
-                  <td className="n">{full(r.actual)}</td>
-                  <td className="n p">{pct0(r.ach)}</td>
-                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n gs">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(c.ach)}</td>])}
+                  <td className="n" data-g="total">{full(r.target)}</td>
+                  <td className="n" data-g="total">{full(r.actual)}</td>
+                  <td className="n p" data-g="total">{pct0(r.ach)}</td>
+                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p" data-g={c.g}>{pct0(c.ach)}</td>])}
                 </tr>
               ))}
             </tbody>
@@ -165,15 +173,16 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
               <tr>
                 <td className="c-rank" />
                 <td className="c-name">TOTAL STAFF</td>
-                <td className="n gs">{full(salesFoot.target)}</td>
-                <td className="n">{full(salesFoot.actual)}</td>
-                <td className="n p">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
-                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n gs">{full(c.target)}</td>, <td key={`${c.g}a`} className="n">{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p">{pct0(ratio(c.actual, c.target))}</td>])}
+                <td className="n" data-g="total">{full(salesFoot.target)}</td>
+                <td className="n" data-g="total">{full(salesFoot.actual)}</td>
+                <td className="n p" data-g="total">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
+                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p" data-g={c.g}>{pct0(ratio(c.actual, c.target))}</td>])}
               </tr>
             </tfoot>
           </table>
         </div>
-        <p className="kpi-sheet-note">Ranking berdasarkan % achievement total · TG = time gone s/d {dateShort(p.asOf)}. Di HP, geser tabel ke samping untuk pindah kategori.</p>
+        </SheetTabs>
+        <p className="kpi-sheet-note">Ranking berdasarkan % achievement total · TG = time gone s/d {dateShort(p.asOf)}. Di HP, pilih kategori dengan tombol di atas tabel.</p>
       </section>
 
       <section className="kpi-sheet" aria-label="Rank Poin Staff">
@@ -211,19 +220,20 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
         <div className="kpi-sheet-bar">
           <span>2. KPI SERVICE — CX, GOOGLE REVIEW, NEW MEMBER, TRY ON <span className="kpi-sheet-light">(ranking berdasarkan Skor = rata-rata AR 4 KPI)</span></span>
         </div>
+        <SheetTabs tabs={SERVICE_TABS}>
         <div className="kpi-sheet-scroll">
           <table>
             <thead>
               <tr>
                 <th className="c-rank" rowSpan={2}>Rank</th>
                 <th className="c-name" rowSpan={2}>Nama Staff</th>
-                <th rowSpan={2} style={{ background: SHEET_COLOR.total }}>Total Invoice</th>
-                {SERVICE_HEAD.map((h) => <th key={h.label} colSpan={2} style={{ background: h.color }}>{h.label}</th>)}
+                <th rowSpan={2} data-g="etc" style={{ background: SHEET_COLOR.total }}>Total Invoice</th>
+                {SERVICE_HEAD.map((h) => <th key={h.label} colSpan={2} data-g={h.key} style={{ background: h.color }}>{h.label}</th>)}
                 <th rowSpan={2} style={{ background: SHEET_COLOR.total }}>Skor KPI</th>
-                <th rowSpan={2} style={{ background: SHEET_COLOR.total }}>Jumlah Kesalahan</th>
+                <th rowSpan={2} data-g="etc" style={{ background: SHEET_COLOR.total }}>Jumlah Kesalahan</th>
               </tr>
               <tr className="sub">
-                {SERVICE_HEAD.map((h) => [<th key={`${h.label}j`}>Jumlah</th>, <th key={`${h.label}a`}>AR</th>])}
+                {SERVICE_HEAD.map((h) => [<th key={`${h.label}j`} data-g={h.key}>Jumlah</th>, <th key={`${h.label}a`} data-g={h.key}>AR</th>])}
               </tr>
             </thead>
             <tbody>
@@ -231,10 +241,10 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <tr key={r.name}>
                   <td className="c-rank n">{i + 1}</td>
                   <td className="c-name">{r.name}</td>
-                  <td className="n">{num(r.inv)}</td>
-                  {[r.cx, r.gr, r.nm, r.tryOn].map((v, k) => [<td key={`${k}j`} className="n">{num(v)}</td>, <td key={`${k}a`} className="n">{pct0(r.ars[k])}</td>])}
+                  <td className="n" data-g="etc">{num(r.inv)}</td>
+                  {[r.cx, r.gr, r.nm, r.tryOn].map((v, k) => [<td key={`${k}j`} className="n" data-g={SERVICE_HEAD[k].key}>{num(v)}</td>, <td key={`${k}a`} className="n" data-g={SERVICE_HEAD[k].key}>{pct0(r.ars[k])}</td>])}
                   <td className="n p">{pct0(r.score)}</td>
-                  <td className="n">{num(r.mistakes)}</td>
+                  <td className="n" data-g="etc">{num(r.mistakes)}</td>
                 </tr>
               ))}
             </tbody>
@@ -242,14 +252,15 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
               <tr>
                 <td className="c-rank" />
                 <td className="c-name">TOTAL TOKO</td>
-                <td className="n">{num(sv("inv"))}</td>
-                {svTotals.map((c) => [<td key={`${c.k}j`} className="n">{num(c.v)}</td>, <td key={`${c.k}a`} className="n">{pct0(c.ar)}</td>])}
+                <td className="n" data-g="etc">{num(sv("inv"))}</td>
+                {svTotals.map((c, k) => [<td key={`${c.k}j`} className="n" data-g={SERVICE_HEAD[k].key}>{num(c.v)}</td>, <td key={`${c.k}a`} className="n" data-g={SERVICE_HEAD[k].key}>{pct0(c.ar)}</td>])}
                 <td className="n p">{pct0(svTotals.reduce((a, c) => a + (c.ar ?? 0), 0) / 4)}</td>
-                <td className="n">{num(notes.length)}</td>
+                <td className="n" data-g="etc">{num(notes.length)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
+        </SheetTabs>
         <p className="kpi-sheet-note">
           AR = jumlah ÷ total invoice staff (raw Sales Person). Sumber jumlah: tab CX&amp;GR Tracker.
           {!ex.nm && <> Blok New Member (judul &quot;NM&quot;) belum ada di tab CX&amp;GR Tracker — New Member dihitung 0.</>}
