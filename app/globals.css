@@ -550,21 +550,35 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
 .kpi-sheet table.kpi-notes td.nm { font-weight: 800; }
 .kpi-sheet table.kpi-notes td.wrap { white-space: normal; min-width: 220px; }
 .kpi-sheet-note + .kpi-sheet-note { border-top: 0; padding-top: 0; }
+.kpi-tabs { display: none; }
 @media (max-width: 640px) {
-  .kpi-sheet-bar { font-size: 12.5px; padding: 9px 10px; }
-  .kpi-sheet-sub { font-size: 11px; padding: 6px 10px; }
-  .kpi-sheet table { font-size: 11px; }
-  .kpi-sheet th, .kpi-sheet td { padding: 6px 5px; }
+  /* full-bleed on phones: the table gets the whole screen width */
+  .kpi-sheet { margin-inline: -16px; border-radius: 0; border-left: 0; border-right: 0; }
+  .kpi-sheet-bar { font-size: 12.5px; padding: 9px 12px; }
+  .kpi-sheet-sub { font-size: 11px; padding: 6px 12px; }
+  .kpi-sheet table { font-size: 11.5px; }
+  .kpi-sheet th, .kpi-sheet td { padding: 7px 5px; }
   .kpi-sheet th { white-space: normal; }
-  .kpi-sheet .c-rank { width: 28px; min-width: 28px; max-width: 28px; padding-left: 2px; padding-right: 2px; }
-  .kpi-sheet .c-name { left: 28px; min-width: 84px; max-width: 84px; white-space: normal; line-height: 1.2; }
-  .kpi-sheet thead tr th.c-rank { font-size: 9px; padding-left: 0; padding-right: 0; }
-  .kpi-sheet table.s1 tr.sub th { white-space: nowrap; }
+  .kpi-sheet thead tr:first-child th { font-size: 11.5px; }
+  .kpi-sheet .c-rank { width: 38px; min-width: 38px; max-width: 38px; padding-left: 2px; padding-right: 2px; }
+  .kpi-sheet .c-name { left: 38px; min-width: 84px; max-width: 110px; white-space: normal; line-height: 1.25; }
   .kpi-sheet .lg { display: none; }
   .kpi-sheet .sm { display: inline; }
-  /* swipe = jump one category (Total / Apple / Android / ACC / VAS) */
-  .kpi-sheet-scroll { scroll-snap-type: x mandatory; scroll-padding-left: 112px; }
-  .kpi-sheet .gs { scroll-snap-align: start; }
   .kpi-sheet table.kpi-notes td.wrap { min-width: 170px; }
+  /* phone: one group at a time, chosen with the tab buttons — no sideways scroll, nothing peeking in */
+  .kpi-tabs { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: var(--block-surface); border-bottom: 1px solid var(--block-border); }
+  .kpi-tabs button { flex: 1 0 auto; border: 1.5px solid; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 800; background: transparent; color: var(--block-text); white-space: nowrap; }
+  .kpi-tabbed [data-g] { display: none; }
+  .kpi-tabbed[data-show="total"] [data-g="total"],
+  .kpi-tabbed[data-show="Apple"] [data-g="Apple"],
+  .kpi-tabbed[data-show="Android"] [data-g="Android"],
+  .kpi-tabbed[data-show="ACC"] [data-g="ACC"],
+  .kpi-tabbed[data-show="VAS"] [data-g="VAS"],
+  .kpi-tabbed[data-show="cx"] [data-g="cx"],
+  .kpi-tabbed[data-show="gr"] [data-g="gr"],
+  .kpi-tabbed[data-show="nm"] [data-g="nm"],
+  .kpi-tabbed[data-show="to"] [data-g="to"],
+  .kpi-tabbed[data-show="etc"] [data-g="etc"] { display: table-cell; }
+  .kpi-tabbed table td.n { white-space: nowrap; }
 }
 
