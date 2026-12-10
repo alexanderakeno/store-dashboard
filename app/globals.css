@@ -522,3 +522,31 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
   .login-ring .p { stroke-dashoffset: 28; }
   .login-photo-main, .login-welcome .login-photo-main { transition: none; transform: none; }
 }
+
+/* KPI Staff · section 1 — mirrors the "Monitoring Staff" Google Sheet table */
+.kpi-sheet { border: 1px solid var(--block-border); border-radius: 14px; overflow: hidden; background: var(--block-surface); }
+.kpi-sheet-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; background: #2f4f8f; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .01em; }
+.kpi-sheet-tg { flex: none; background: #ffffff26; border-radius: 999px; padding: 2px 10px; font-size: 13px; }
+.kpi-sheet-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.kpi-sheet table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13.5px; color: var(--block-text); }
+.kpi-sheet th { color: #fff; font-weight: 800; text-align: center; padding: 7px 10px; white-space: nowrap; border-right: 1px solid #ffffff2e; border-bottom: 1px solid #ffffff2e; }
+.kpi-sheet thead tr:first-child th { font-size: 13.5px; letter-spacing: .02em; }
+.kpi-sheet thead th.c-rank, .kpi-sheet thead th.c-name, .kpi-sheet tr.sub th { background: #1f3864; }
+.kpi-sheet td { padding: 7px 10px; white-space: nowrap; border-right: 1px solid var(--block-border); border-bottom: 1px solid var(--block-border); font-weight: 700; }
+.kpi-sheet td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.kpi-sheet td.p { font-weight: 800; }
+.kpi-sheet tbody tr:nth-child(2n) td { background: color-mix(in srgb, var(--block-text) 5%, var(--block-surface)); }
+.kpi-sheet tbody tr:nth-child(2n+1) td { background: var(--block-surface); }
+.kpi-sheet tfoot td { font-weight: 900; background: color-mix(in srgb, #4a7bd0 18%, var(--block-surface)); border-top: 2px solid #1f3864; border-bottom: 0; }
+.kpi-sheet .c-rank { position: sticky; left: 0; z-index: 1; width: 52px; min-width: 52px; text-align: center; }
+.kpi-sheet .c-name { position: sticky; left: 52px; z-index: 1; text-align: left; min-width: 150px; box-shadow: 4px 0 6px -4px #0003; }
+.kpi-sheet thead .c-rank, .kpi-sheet thead .c-name { z-index: 2; }
+.kpi-sheet td.c-rank { text-align: center; }
+.kpi-sheet-note { margin: 0; padding: 8px 14px; font-size: 12px; color: var(--block-text-secondary); border-top: 1px solid var(--block-border); }
+@media (max-width: 640px) {
+  .kpi-sheet-bar { font-size: 13px; padding: 9px 12px; }
+  .kpi-sheet table { font-size: 12px; }
+  .kpi-sheet th, .kpi-sheet td { padding: 6px 8px; }
+  .kpi-sheet .c-rank { width: 44px; min-width: 44px; padding-left: 4px; padding-right: 4px; }
+  .kpi-sheet .c-name { left: 44px; min-width: 112px; max-width: 112px; white-space: normal; line-height: 1.2; }
+}
