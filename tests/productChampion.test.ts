@@ -8,7 +8,7 @@ const L = (staffName: string, lob: string | null, group: SalesLine["group"], qty
   group, lob, vasProvider: null, supplier: null, isChannel: false, qty, qtySource: "exact", countsInQty: true, ...extra,
 });
 
-test("champion per LOB: most qty, then value; channels left out", () => {
+test("champion per LOB: highest value, then qty; channels left out", () => {
   const r = productChampions([
     L("Adi", "Apple Watch", "Apple", 1, 9_000_000),
     L("Chelsy", "Apple Watch", "Apple", 2, 8_000_000),
@@ -18,7 +18,7 @@ test("champion per LOB: most qty, then value; channels left out", () => {
     L("Imam", "Oppo", "Android", 3, 9_000_000),
   ]);
   const aw = r.apple.find((c) => c.lob === "Apple Watch")!;
-  assert.deepEqual(aw.top.map((x) => x.name), ["Flora", "Chelsy", "Adi"]);
+  assert.deepEqual(aw.top.map((x) => x.name), ["Flora", "Adi", "Chelsy"]);
   assert.equal(aw.qty, 5);
   assert.equal(aw.value, 29_000_000);
   assert.equal(r.apple.find((c) => c.lob === "Mac")!.top.length, 0);
@@ -29,7 +29,7 @@ test("VAS champion: Qoala and the 3 operators together as Provider", () => {
   const v = (n: string, prov: string, amount: number) => L(n, null, "VAS", 1, amount, { vasProvider: prov, countsInQty: false, type: "VAS" });
   const r = productChampions([v("Adi", "Qoala", 300_000), v("Adi", "Qoala", 200_000), v("Imam", "Qoala", 900_000), v("Flora", "Telkomsel", 100_000), v("Flora", "XL", 50_000), v("Sarah", "Indosat", 75_000)]);
   assert.deepEqual(r.vas.map((c) => c.lob), ["Qoala", "Provider"]);
-  assert.equal(r.vas[0].top[0].name, "Adi");
+  assert.equal(r.vas[0].top[0].name, "Imam");
   assert.equal(r.vas[0].qty, 3);
   assert.equal(r.vas[1].top[0].name, "Flora");
   assert.equal(r.vas[1].top[0].qty, 2);

@@ -363,12 +363,12 @@ export interface Champ {
   lob: string;
   qty: number;
   value: number;
-  /** staff ranked by qty, then value (top 3); online channels are left out */
+  /** staff ranked by value, then qty (top 3); online channels are left out */
   top: ChampRow[];
 }
 
 /**
- * Product champion per LOB: who sold the most units (then value) of each Apple LOB
+ * Product champion per LOB: who sold the highest value (then most units) of each Apple LOB
  * (iPhone · Mac · iPad · Apple Watch · AirPods) and each Android brand.
  * Qty follows the qty rules (countsInQty); value is every line of that LOB.
  */
@@ -397,12 +397,12 @@ export function productChampions(lines: SalesLine[]): { apple: Champ[]; android:
     bucket.set(l.staffName, r);
   }
   const champ = (lob: string, m: Map<string, ChampRow>): Champ => {
-    const rows = [...m.values()].filter((r) => r.qty > 0 || r.value > 0).sort((a, b) => b.qty - a.qty || b.value - a.value);
+    const rows = [...m.values()].filter((r) => r.qty > 0 || r.value > 0).sort((a, b) => b.value - a.value || b.qty - a.qty);
     return { lob, qty: rows.reduce((a, r) => a + r.qty, 0), value: rows.reduce((a, r) => a + r.value, 0), top: rows.slice(0, 3) };
   };
   return {
     apple: [...apple].map(([k, m]) => champ(k, m)),
-    android: [...android].map(([k, m]) => champ(k, m)).filter((c) => c.top.length).sort((a, b) => b.qty - a.qty || b.value - a.value),
+    android: [...android].map(([k, m]) => champ(k, m)).filter((c) => c.top.length).sort((a, b) => b.value - a.value || b.qty - a.qty),
     vas: [...vas].map(([k, m]) => champ(k, m)),
   };
 }
