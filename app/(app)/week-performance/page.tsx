@@ -5,7 +5,7 @@ import { NeedData, PageIntro, Panel, Progress, Trend, achColor } from "@/compone
 import { PrintButton, WhatsAppButton } from "@/components/kit/controls";
 import { PageStatus } from "@/components/layout/PageStatus";
 import { appConfig } from "@/config/app";
-import { lobBreakdown, prevWeekOf, productType, rangeConversion, startedWeeks } from "@/lib/domain/extra";
+import { lobBreakdown, prevWeekOf, productChampions, productType, rangeConversion, startedWeeks, type Champ } from "@/lib/domain/extra";
 import { Grid } from "@/components/kit/FitGrid";
 import { LobCompare } from "@/components/modules/LobCompare";
 import { WeekStartToggle } from "@/components/modules/WeekStartToggle";
@@ -93,6 +93,9 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
   }
   const top = [...prod.values()].sort((a, b) => b.qty - a.qty || b.value - a.value).slice(0, 10);
 
+  // product champion: best seller per Apple LOB and per Android brand this week
+  const champs = productChampions(B);
+
   // the month's weeks
   const trend = weeks.map((w) => {
     const t = totals(linesOf(w)).sales;
@@ -127,6 +130,11 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
     "",
     "*STAFF*",
     ...people.filter((r) => !r.isChannel).map((r, i) => `${i + 1}. ${displayName(r.name)}: ${rp(r.totals.sales)}${r.target ? ` (${pct((r.totals.sales / r.target) * 100, 0)})` : ""}`),
+    "",
+    "*PRODUCT CHAMPION*",
+    ...[...champs.apple, ...champs.android]
+      .filter((c) => c.top.length)
+      .map((c) => `• *${c.lob}*: ${displayName(c.top[0].name)} — ${num(c.top[0].qty)} unit · ${rp(c.top[0].value)}`),
   ].join("\n");
 
   return (
@@ -282,6 +290,13 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
         </Panel>
       </div>
 
+      <Panel title={`Product Champion W${cur.index}`} desc="Staff dengan qty terbanyak per LOB week ini (sama qty → value terbesar). #2 dan #3 di bawahnya. Penjualan online tidak dihitung.">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <ChampGroup title="Apple" tone="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900" items={champs.apple} />
+          <ChampGroup title="Android" tone="bg-emerald-600 text-white" items={champs.android} />
+        </div>
+      </Panel>
+
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title={`Top Produk W${cur.index}`} desc="Device (Apple & Android) dan AirPods terlaris menurut qty.">
           <Grid
@@ -405,5 +420,54 @@ function DayDetail({ date, year, lines, target, dim, href }: { date: string; yea
 
       <Link href={href} prefetch={false} className="mt-4 inline-block text-sm font-semibold text-blue-600 hover:underline">Buka di Daily Sales ›</Link>
     </div>
+  );
+}
+
+/** One column of champion cards (Apple LOBs or Android brands). */
+function ChampGroup({ title, tone, items }: { title: string; tone: string; items: Champ[] }) {
+  return (
+    <section aria-label={`Product champion ${title}`}>
+      <h3 className={`mb-2 inline-block rounded-full px-3 py-1 text-xs font-black tracking-wide uppercase ${tone}`}>{title}</h3>
+      {items.length === 0 ? (
+        <p className="text-sm text-slate-500">Belum ada penjualan {title} week ini.</p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {items.map((c) => {
+            const w = c.top[0];
+            return (
+              <article key={c.lob} className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">{c.lob}</p>
+                  <p className="text-[11px] font-bold whitespace-nowrap text-slate-400">{num(c.qty)} unit · {rpc(c.value)}</p>
+                </div>
+                {w ? (
+                  <>
+                    <p className="mt-1.5 flex items-center gap-1.5 leading-tight font-black">
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-amber-400 text-[10px] font-black text-amber-950">1</span>
+                      {displayName(w.name)}
+                    </p>
+                    <p className="mt-0.5 text-sm">
+                      <b className="tabular-nums">{num(w.qty)} unit</b> <span className="text-slate-400">·</span> <b className="tabular-nums">{rpc(w.value)}</b>
+                    </p>
+                    {c.top.length > 1 && (
+                      <ol className="mt-2 space-y-0.5 border-t border-dashed border-slate-200 pt-1.5 text-xs text-slate-500 dark:border-slate-700">
+                        {c.top.slice(1).map((r, i) => (
+                          <li key={r.name} className="flex justify-between gap-2">
+                            <span className="truncate">#{i + 2} {displayName(r.name)}</span>
+                            <span className="whitespace-nowrap tabular-nums">{num(r.qty)} · {rpc(r.value)}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-1.5 text-sm text-slate-400">Belum ada penjualan</p>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
