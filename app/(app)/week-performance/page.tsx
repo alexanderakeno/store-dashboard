@@ -290,7 +290,7 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
         </Panel>
       </div>
 
-      <Panel title={`Product Champion W${cur.index}`} desc="Staff dengan qty terbanyak per LOB week ini (sama qty → value terbesar). #2 dan #3 di bawahnya. VAS: Qoala, dan Provider = Telkomsel + XL + Indosat (1 polis / paket = 1 unit). Penjualan online tidak dihitung.">
+      <Panel title={`Product Champion W${cur.index}`} desc="Staff dengan value terbesar per LOB week ini (sama value → qty terbanyak). #2 dan #3 di bawahnya. VAS: Qoala, dan Provider = Telkomsel + XL + Indosat (1 polis / paket = 1 unit). Penjualan online tidak dihitung.">
         <div className="grid gap-5 lg:grid-cols-2">
           <ChampGroup title="Apple" tone="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900" items={champs.apple} />
           <div className="space-y-5">
