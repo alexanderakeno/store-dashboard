@@ -351,6 +351,9 @@ export function lobBreakdown(lines: SalesLine[]): LobBreakdown {
   return out;
 }
 
+/** VAS champion categories: Qoala, and Telkomsel + XL + Indosat together. */
+export const VAS_CHAMP = ["Qoala", "Provider"] as const;
+
 export interface ChampRow {
   name: string;
   qty: number;
@@ -369,13 +372,19 @@ export interface Champ {
  * (iPhone · Mac · iPad · Apple Watch · AirPods) and each Android brand.
  * Qty follows the qty rules (countsInQty); value is every line of that LOB.
  */
-export function productChampions(lines: SalesLine[]): { apple: Champ[]; android: Champ[] } {
+export function productChampions(lines: SalesLine[]): { apple: Champ[]; android: Champ[]; vas: Champ[] } {
   const apple = new Map<string, Map<string, ChampRow>>(APPLE_LOBS.map((l) => [l, new Map()]));
   const android = new Map<string, Map<string, ChampRow>>();
+  // VAS: Qoala, and the operators (Telkomsel · XL · Indosat) together as "Provider"; every policy / package is one unit
+  const vas = new Map<string, Map<string, ChampRow>>(VAS_CHAMP.map((k) => [k, new Map()]));
   for (const l of lines) {
     if (l.isChannel) continue;
     let bucket: Map<string, ChampRow> | undefined;
-    if (l.lob && apple.has(l.lob)) bucket = apple.get(l.lob);
+    let unit = l.countsInQty;
+    if (l.group === "VAS") {
+      bucket = vas.get(/qoala/i.test(l.vasProvider ?? "") ? "Qoala" : "Provider");
+      unit = true;
+    } else if (l.lob && apple.has(l.lob)) bucket = apple.get(l.lob);
     else if (l.group === "Android") {
       const k = l.lob || l.brand || "Lainnya";
       bucket = android.get(k) ?? new Map();
@@ -383,7 +392,7 @@ export function productChampions(lines: SalesLine[]): { apple: Champ[]; android:
     }
     if (!bucket) continue;
     const r = bucket.get(l.staffName) ?? { name: l.staffName, qty: 0, value: 0 };
-    if (l.countsInQty) r.qty += l.qty;
+    if (unit) r.qty += l.qty;
     r.value += l.amount;
     bucket.set(l.staffName, r);
   }
@@ -394,5 +403,6 @@ export function productChampions(lines: SalesLine[]): { apple: Champ[]; android:
   return {
     apple: [...apple].map(([k, m]) => champ(k, m)),
     android: [...android].map(([k, m]) => champ(k, m)).filter((c) => c.top.length).sort((a, b) => b.qty - a.qty || b.value - a.value),
+    vas: [...vas].map(([k, m]) => champ(k, m)),
   };
 }

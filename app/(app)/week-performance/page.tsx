@@ -132,7 +132,7 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
     ...people.filter((r) => !r.isChannel).map((r, i) => `${i + 1}. ${displayName(r.name)}: ${rp(r.totals.sales)}${r.target ? ` (${pct((r.totals.sales / r.target) * 100, 0)})` : ""}`),
     "",
     "*PRODUCT CHAMPION*",
-    ...[...champs.apple, ...champs.android]
+    ...[...champs.apple, ...champs.android, ...champs.vas]
       .filter((c) => c.top.length)
       .map((c) => `• *${c.lob}*: ${displayName(c.top[0].name)} — ${num(c.top[0].qty)} unit · ${rp(c.top[0].value)}`),
   ].join("\n");
@@ -290,10 +290,13 @@ export default async function WeekPerformancePage({ searchParams }: { searchPara
         </Panel>
       </div>
 
-      <Panel title={`Product Champion W${cur.index}`} desc="Staff dengan qty terbanyak per LOB week ini (sama qty → value terbesar). #2 dan #3 di bawahnya. Penjualan online tidak dihitung.">
+      <Panel title={`Product Champion W${cur.index}`} desc="Staff dengan qty terbanyak per LOB week ini (sama qty → value terbesar). #2 dan #3 di bawahnya. VAS: Qoala, dan Provider = Telkomsel + XL + Indosat (1 polis / paket = 1 unit). Penjualan online tidak dihitung.">
         <div className="grid gap-5 lg:grid-cols-2">
           <ChampGroup title="Apple" tone="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900" items={champs.apple} />
-          <ChampGroup title="Android" tone="bg-emerald-600 text-white" items={champs.android} />
+          <div className="space-y-5">
+            <ChampGroup title="Android" tone="bg-emerald-600 text-white" items={champs.android} />
+            <ChampGroup title="VAS" tone="bg-violet-600 text-white" items={champs.vas} />
+          </div>
         </div>
       </Panel>
 
