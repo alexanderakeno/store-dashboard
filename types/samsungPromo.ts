@@ -24,6 +24,8 @@ export interface PromoProgram {
   stores: string[];
   /** Promo codes (MOP SSC) mentioned in the mechanism. */
   codes: string[];
+  /** Benefit in Rupiah when the file gives one (e.g. cashback via ETP in the .pptx deck); 0 / absent = not given. */
+  value?: number;
 }
 
 /** One article of a detail sheet: cashback value and promo code for that article. */

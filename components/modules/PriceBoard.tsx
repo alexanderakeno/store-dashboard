@@ -328,7 +328,7 @@ export function PromoBox({ vp, price, today, model }: { vp: VariantPromo; price:
         })}
         {vp.etp.map((e) => (
           <li key={e.no} className={`text-[13px] ${e.state === "aktif" ? "" : "opacity-60"}`}>
-            <b>{displayName(e.type.replace(/ di ETP$/i, "").toUpperCase())}</b> <span className="text-[11px] text-slate-500">· nilai sesuai ETP{e.state === "akan" ? " · belum mulai" : ""}{e.period ? ` · ${e.period.toLowerCase()}` : ""}</span>
+            <span className="flex items-baseline justify-between gap-2"><span className="min-w-0"><b>{displayName(e.type.replace(/ di ETP$/i, "").toUpperCase())}</b> <span className="text-[11px] text-slate-500">· {e.value ? "BR via ETP" : "nilai sesuai ETP"}{e.state === "akan" ? " · belum mulai" : ""}{e.period ? ` · ${e.period.toLowerCase()}` : ""}</span></span>{e.value > 0 && <b className="shrink-0 tabular-nums text-emerald-700 dark:text-emerald-400">{rp(e.value)}</b>}</span>
           </li>
         ))}
         {vp.info.length > 0 && <li className="text-[12px] text-slate-500">Ada promo lain di {vp.info.join(", ")} — lihat ketentuan.</li>}
