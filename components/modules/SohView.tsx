@@ -29,7 +29,7 @@ function AccPrice({ a, small = false }: { a: AccPriceCell; small?: boolean }) {
 }
 
 /** Price popup of one SKU: its price-list model with every storage; the SKU's own variant is preselected. */
-function SkuPricePopup({ prices, row, onClose, today }: { prices: SkuPrices; row: SohRow | null; onClose: () => void; today: string }) {
+function SkuPricePopup({ prices, row, onClose, today, priceLink = true }: { prices: SkuPrices; row: SohRow | null; onClose: () => void; today: string; priceLink?: boolean }) {
   const hit = row ? prices.byArticle[row.article.toUpperCase()] : undefined;
   const m = hit ? prices.models[hit[0]] : undefined;
   const [pick, setPick] = useState<{ article: string; vi: number } | null>(null);
@@ -102,6 +102,7 @@ function SkuPricePopup({ prices, row, onClose, today }: { prices: SkuPrices; row
           {v.samsung && <PromoBox vp={v.samsung} price={v.promo} today={today} model={m.model} />}
           {v.pwp?.length ? <PwpBox list={v.pwp} price={v.promo} model={m.model} /> : null}
 
+          {priceLink && (
           <Link
             href={`/pricelist?${new URLSearchParams({ ...(m.kind === "apple" ? { k: "apple" } : {}), b: m.brand, t: m.key, semua: "1" })}`}
             prefetch={false}
@@ -109,6 +110,7 @@ function SkuPricePopup({ prices, row, onClose, today }: { prices: SkuPrices; row
           >
             Buka di Price List <ChevronRight className="size-4" />
           </Link>
+          )}
         </>
       ) : null}
     </div>
@@ -136,7 +138,7 @@ function syncUrl(patch: Record<string, string | null>) {
 /** Rows rendered before "Tampilkan semua". */
 const ROW_LIMIT = 150;
 
-export function SohView({ categories, packed, prices, accPrices, today = "", initialCat, initialSearch, initialType = "", initialSeries = "" }: { categories: string[]; packed: PackedSohRow[]; prices?: SkuPrices; accPrices?: AccPriceMap; today?: string; initialCat: string; initialSearch: string; initialType?: string; initialSeries?: string }) {
+export function SohView({ categories, packed, prices, accPrices, today = "", initialCat, initialSearch, initialType = "", initialSeries = "", priceLink = true }: { categories: string[]; packed: PackedSohRow[]; prices?: SkuPrices; accPrices?: AccPriceMap; today?: string; initialCat: string; initialSearch: string; initialType?: string; initialSeries?: string; priceLink?: boolean }) {
   // rows arrive as compact tuples (≈ half the page payload of objects)
   const rows = useMemo(() => unpackSohRows(packed, categories), [packed, categories]);
   const [open, setOpen] = useState<SohRow | null>(null);
@@ -337,7 +339,7 @@ export function SohView({ categories, packed, prices, accPrices, today = "", ini
         )}
         {prices && prices.models.length > 0 && <p className="mt-2 text-xs text-slate-500">Ketuk SKU yang ada harganya untuk melihat price list-nya (semua pilihan storage).</p>}
       </Panel>
-      {prices && <SkuPricePopup prices={prices} row={open} today={today} onClose={() => setOpen(null)} />}
+      {prices && <SkuPricePopup prices={prices} row={open} today={today} onClose={() => setOpen(null)} priceLink={priceLink} />}
       <BarcodePopup list={bc?.list ?? []} index={bc?.i ?? 0} onIndex={(i) => setBc((x) => (x ? { ...x, i } : x))} onClose={() => setBc(null)} />
     </>
   );
