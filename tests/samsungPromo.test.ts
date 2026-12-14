@@ -162,3 +162,13 @@ test("variantPromo: Excel rows match promo articles by code (\"GALAXY Z FOLD 8\"
   // articles that are not in any promo → name fallback (PDF-style name still works)
   assert.equal(variantPromo("SAMSUNG Z FLIP 8 12/256GB", promo, "2026-10-25", "QF10", undefined, ["OTHER"])?.pwp, 1099000);
 });
+
+test("List sheet NILAI column → program value; bundling article codes (-B) are read", () => {
+  const r = parseSamsungPromo([
+    { name: "List Promo", rows: [["NO", "JENIS PROMO", "NAMA PROMO", "MEKANISME", "PERIODE", "KETENTUAN PENGGABUNGAN", "NILAI"], [1, "ADDITIONAL CASHBACK", "GALAXY A57 5G", "Cashback Rp500.000 · BR via ETP", "11 - 14 Desember 2026", "", 500000], [2, "PWP", "GALAXY TAB S10 LITE", "PWP Rp500.000 · KODE PROMO : PWPS10LITE", "1 - 31 Desember 2026", "", 500000]] },
+    { name: "PWP TAB S10 LITE", rows: [["PWP - GALAXY TAB S10 LITE"], ["PROMO PERIODE : 1 - 31 DESEMBER 2026"], [], ["ARTICLE CODE", "PRODUCT DESCRIPTION", "NILAI PROMO", "KODE PROMO"], ["SSUSMX400NZAAXID-B", "GALAXY TAB S10 LITE 6/128GB WIFI GRAY BUNDLING", 500000, "PWPS10LITE"]] },
+  ], { title: "x 2026" });
+  assert.equal(r.programs[0].value, 500000);
+  assert.equal(r.articles[0].article, "SSUSMX400NZAAXID-B");
+  assert.equal(r.articles[0].value, 500000);
+});

@@ -40,8 +40,8 @@ export function parseRanges(s: string, year: number): PromoRange[] {
   return out;
 }
 
-/** Article codes look like "SSUSM-S741BZVCXID", "SSUUA32H5000FKLXD", "SSUSM-A085FZGG1". */
-const ARTICLE = /^[A-Z]{3}[A-Z0-9]{1,3}-?[A-Z0-9]{4,}$/;
+/** Article codes look like "SSUSM-S741BZVCXID", "SSUUA32H5000FKLXD", "SSUSM-A085FZGG1", bundling "SSUSMX400NZAAXID-B". */
+const ARTICLE = /^[A-Z]{3}[A-Z0-9]{1,3}-?[A-Z0-9]{4,}(?:-[A-Z0-9]{1,3})?$/;
 const isArticle = (c: Cell) => ARTICLE.test(up(c)) && /\d/.test(up(c));
 
 /** "KODE PROMO MOP SSC UNTUK PWP S26 : PWPS26BASE" → "PWPS26BASE". */
@@ -175,6 +175,8 @@ function parseList(g: SheetGrid, year: number): PromoProgram[] {
   const cMech = col(/MEKANISME/);
   const cPer = col(/PERIODE/);
   const cComb = col(/KETENTUAN|PENGGABUNGAN/);
+  // optional: the benefit / cashback value (shown for "Cashback via ETP" programs)
+  const cVal = col(/^NILAI|^BENEFIT|^PROMO BENEFIT/);
   const out: PromoProgram[] = [];
   for (const row of g.rows.slice(h + 1)) {
     const name = text(row?.[cName]);
@@ -192,6 +194,7 @@ function parseList(g: SheetGrid, year: number): PromoProgram[] {
       combine: cComb >= 0 ? text(row?.[cComb]) : "",
       stores: [...new Set(`${name} ${mechanism}`.toUpperCase().match(/\bQ[A-Z]\d{2}\b/g) ?? [])],
       codes: [...new Set((mechanism.toUpperCase().match(/KODE PROMO\s*:?\s*([A-Z0-9]+)/g) ?? []).map((m) => promoCode(m)).filter(Boolean))],
+      ...(cVal >= 0 && money(row?.[cVal]) ? { value: money(row?.[cVal]) ?? 0 } : {}),
     });
   }
   return out;
