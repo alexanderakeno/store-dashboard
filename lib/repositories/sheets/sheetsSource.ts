@@ -256,7 +256,8 @@ export class SheetsSource implements DataSource {
       .map((r) => ({
         nik: normalizeText(r.nik),
         name: normalizeText(r.name),
-        role: "viewer" as const, // admin is env-only; a sheet row can never grant admin
+        // admin is env-only; a sheet row can never grant admin
+        role: (normalizeText(r.role).toLowerCase() === "promotor" ? "promotor" : "viewer") as AppUser["role"],
         passwordHash: normalizeText(r.passwordHash),
         active: r.active === "" ? true : bool(r.active),
       }))
@@ -266,7 +267,7 @@ export class SheetsSource implements DataSource {
   async saveUser(user: AppUser): Promise<void> {
     const all = (await this.listUsers()).filter((u) => u.nik !== user.nik);
     all.push(user);
-    await this.rewrite("users", all.map((u) => [u.nik, u.name, "viewer", u.passwordHash, u.active]));
+    await this.rewrite("users", all.map((u) => [u.nik, u.name, u.role === "promotor" ? "promotor" : "viewer", u.passwordHash, u.active]));
   }
 
   async listRecords(kind: RecordKind, prefix: string): Promise<AppRecord[]> {
@@ -720,7 +721,7 @@ export class SheetsSource implements DataSource {
     for (const r of await readTab(this.master, t, `A${first}:J${last}`)) {
       const [ts, nik, name, role, event, path, ip, location, device, deviceId = ""] = r.map((c) => normalizeText(c));
       if (!ts || !ACCESS_EVENTS.includes(event as AccessEvent)) continue;
-      out.push({ ts, nik, name, role: role === "admin" || role === "viewer" ? role : "", event: event as AccessEvent, path, ip, location, device, deviceId: /^[A-Z2-9]{8}$/.test(deviceId) ? deviceId : "" });
+      out.push({ ts, nik, name, role: role === "admin" || role === "viewer" || role === "promotor" ? role : "", event: event as AccessEvent, path, ip, location, device, deviceId: /^[A-Z2-9]{8}$/.test(deviceId) ? deviceId : "" });
     }
     return out.sort((a, b) => b.ts.localeCompare(a.ts));
   }
