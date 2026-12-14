@@ -16,6 +16,7 @@ import type { AccPriceItem, AccPriceList } from "@/types/accPrice";
 import type { StokanEvent, StokanItem, StokanSession } from "@/types/stokan";
 import type { SamsungPromo } from "@/types/samsungPromo";
 import type { PwpPromo } from "@/types/pwpPromo";
+import type { BankPromo, BankPromoLetter } from "@/types/bankPromo";
 import type { DraPack, DraSnapshot } from "@/types/dra";
 import type { AccessEntry, AccessEvent } from "@/types/access";
 import type { PriceChange, PriceChangeType } from "@/lib/domain/priceHistory";
@@ -49,6 +50,7 @@ export const MASTER_TABS = {
   stokanLog: { name: "APP_StokanLog", header: ["session", "id", "ts", "nik", "name", "article", "code", "kind", "value", "phase"] },
   samsungPromo: { name: "APP_SamsungPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
   pwpPromo: { name: "APP_PwpPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
+  bankPromo: { name: "APP_BankPromo", header: ["id", "data", "source", "updatedAt", "updatedBy"] },
 } as const;
 
 type TabKey = keyof typeof MASTER_TABS;
@@ -558,6 +560,23 @@ export class SheetsSource implements DataSource {
     await this.rewrite("pwpPromo", [row("meta", { title: p.title, warnings: p.warnings }), ...p.programs.map((x) => row("program", x))]);
   }
 
+  /** One row per program letter; the letter itself is JSON in `data` (one cell, max 50.000 characters). */
+  async getBankPromo(): Promise<BankPromo> {
+    const letters: BankPromoLetter[] = [];
+    for (const r of await this.rows("bankPromo")) {
+      try {
+        const d = JSON.parse(String(r.data || "null")) as BankPromoLetter | null;
+        if (d && Array.isArray(d.items)) letters.push({ ...d, source: normalizeText(r.source), updatedAt: normalizeText(r.updatedAt), updatedBy: normalizeText(r.updatedBy) });
+      } catch {
+        continue;
+      }
+    }
+    return { letters };
+  }
+
+  async saveBankPromo(letters: BankPromoLetter[]): Promise<void> {
+    await this.rewrite("bankPromo", letters.map((l) => [l.id, JSON.stringify({ ...l, updatedAt: undefined, updatedBy: undefined, source: undefined }), l.source, l.updatedAt, l.updatedBy]));
+  }
 
   async audit(entry: Omit<AuditEntry, "ts">): Promise<void> {
     await this.ensureTabs();

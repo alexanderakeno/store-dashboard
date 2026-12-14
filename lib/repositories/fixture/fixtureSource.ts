@@ -12,6 +12,7 @@ import { generateExtras, generateMonth } from "./generate";
 import type { SohSnapshot } from "@/types/soh";
 import type { SamsungPromo } from "@/types/samsungPromo";
 import type { PwpPromo } from "@/types/pwpPromo";
+import type { BankPromo, BankPromoLetter } from "@/types/bankPromo";
 import type { DraPack, DraSnapshot } from "@/types/dra";
 import type { PriceList } from "@/types/pricelist";
 import type { PriceListInput } from "../types";
@@ -43,6 +44,7 @@ interface Store {
   samsungPromo: SamsungPromo | null;
   dra?: DraSnapshot | null;
   pwpPromo?: PwpPromo | null;
+  bankPromo?: BankPromoLetter[];
 }
 
 const g = globalThis as unknown as { __fixtureStore?: Store };
@@ -166,6 +168,14 @@ export class FixtureSource implements DataSource {
 
   async savePwpPromo(promo: Omit<PwpPromo, "updatedAt" | "updatedBy">, by: string) {
     store().pwpPromo = { ...promo, updatedAt: new Date().toISOString(), updatedBy: by };
+  }
+
+  async getBankPromo(): Promise<BankPromo> {
+    return { letters: store().bankPromo ?? [] };
+  }
+
+  async saveBankPromo(letters: BankPromoLetter[]) {
+    store().bankPromo = letters;
   }
 
   async listStokan() {

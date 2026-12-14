@@ -7,6 +7,8 @@ import { promoState, type PromoState } from "@/lib/domain/samsungPromo";
 import { todayIn } from "@/lib/domain/period";
 import { dateLong, dateShort } from "@/lib/format";
 import { getPwpPromo } from "@/lib/pwpPromo";
+import { getBankPromo } from "@/lib/bankPromo";
+import { itemHeadline } from "@/lib/domain/bankPromo";
 import { getSamsungPromo } from "@/lib/samsungPromo";
 import type { PromoRange } from "@/types/samsungPromo";
 import type { ISODate } from "@/types/domain";
@@ -41,8 +43,21 @@ const CATS: Array<{ key: Row["category"]; label: string; href: string }> = [
 export default async function PromoTodayPage() {
   await requireSession();
   const today = todayIn(appConfig().timeZone);
-  const [pwp, samsung] = await Promise.all([getPwpPromo().catch(() => null), getSamsungPromo().catch(() => null)]);
+  const [pwp, samsung, bank] = await Promise.all([getPwpPromo().catch(() => null), getSamsungPromo().catch(() => null), getBankPromo().catch(() => null)]);
   const rows: Row[] = [];
+
+  for (const l of bank?.letters ?? []) {
+    for (const it of l.items) {
+      const state = promoState(it.ranges, today);
+      if (state === "selesai") continue;
+      const end = endOfRanges(it.ranges, today);
+      rows.push({
+        key: `bank-${l.id}-${it.id}`, category: "Bank", brand: it.kind === "bnpl" ? "BNPL" : "-", title: `${it.provider} · ${it.name}`,
+        detail: [itemHeadline(it), it.products, it.codes.length ? `Kode: ${it.codes.join(", ")}` : ""].filter(Boolean).join(" · "),
+        state, start: state === "akan" ? startOf(it.ranges, today) : null, end, left: daysLeft(end, today), href: "/promo-bank",
+      });
+    }
+  }
 
   for (const p of pwp?.programs ?? []) {
     const state = promoState(p.ranges, today);
@@ -80,16 +95,16 @@ export default async function PromoTodayPage() {
         title="Promo Hari Ini"
         desc={`Cheat sheet promo yang berjalan ${dateLong(today)}. Promo yang sudah lewat tanggalnya otomatis hilang dari daftar.`}
       />
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="sd-panel p-3"><p className="text-xs text-slate-500">Promo aktif</p><p className="text-2xl font-bold">{active.length}</p></div>
         <div className="sd-panel p-3"><p className="text-xs text-slate-500">Berakhir ≤ 3 hari</p><p className="text-2xl font-bold text-rose-600">{soon.length}</p></div>
-        {CATS.slice(1).map((c) => (
+        {CATS.map((c) => (
           <Link key={c.key} href={c.href} className="sd-panel p-3 hover:ring-2 hover:ring-amber-300"><p className="text-xs text-slate-500">{c.label}</p><p className="text-2xl font-bold">{active.filter((r) => r.category === c.key).length}</p></Link>
         ))}
       </section>
 
       {!rows.length ? (
-        <EmptyBlock title="Belum ada promo yang berjalan" need={false}>Upload file promo di menu Promo PWP / Promo Samsung.</EmptyBlock>
+        <EmptyBlock title="Belum ada promo yang berjalan" need={false}>Upload file promo di menu Promo Bank / Promo PWP / Promo Samsung.</EmptyBlock>
       ) : (
         CATS.map((c) => {
           const list = rows.filter((r) => r.category === c.key);
@@ -97,13 +112,13 @@ export default async function PromoTodayPage() {
           return (
             <Panel key={c.key} title={c.label} right={<Link href={c.href} className="text-sm font-semibold text-blue-600">Detail →</Link>}>
               {!list.length ? (
-                <p className="text-sm text-slate-500">Belum ada data promo bank. Format import menyusul setelah contoh file diterima.</p>
+                <p className="text-sm text-slate-500">Belum ada promo bank yang berjalan. Admin upload program letter di menu Promo Bank.</p>
               ) : (
                 <ul className="divide-y divide-slate-200 dark:divide-slate-700">
                   {list.map((r) => (
                     <li key={r.key} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                       <Link href={r.href} className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-950">{r.brand !== "Samsung" && r.brand !== "-" ? `${r.brand} · ` : ""}{r.title}</p>
+                        <p className="text-sm font-bold text-slate-950">{r.brand !== "Samsung" && r.brand !== "-" && r.brand !== "BNPL" ? `${r.brand} · ` : ""}{r.title}</p>
                         {r.detail && <p className="text-sm text-slate-500">{r.detail}</p>}
                       </Link>
                       <span className={`sd-pill shrink-0 !py-1 text-xs ${r.state === "akan" ? "" : r.left != null && r.left <= 3 ? "!bg-rose-100 !text-rose-700" : "!bg-emerald-100 !text-emerald-700"}`}>

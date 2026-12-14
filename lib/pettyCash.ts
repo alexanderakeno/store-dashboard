@@ -92,8 +92,23 @@ export async function geminiModels(): Promise<string[]> {
   return listed?.models ?? GEMINI_MODELS;
 }
 
+/** A file sent to the model: base64 data with its type (image/jpeg, application/pdf, …). */
+export interface AiFile {
+  mime: string;
+  data: string;
+}
+
 /** Ask the vision model about one or more JPEG pages; returns the raw text reply. */
 async function askAi(images: string[], prompt: string): Promise<string> {
+  return askAiFiles(images.map((data) => ({ mime: "image/jpeg", data })), prompt);
+}
+
+/**
+ * Ask the model about files (JPEG pages, a PDF, or none = text-only prompt); returns the raw text reply.
+ * `maxTokens` = reply budget (long structured replies such as a promo letter need more).
+ */
+export async function askAiFiles(files: AiFile[], prompt: string, opts: { maxTokens?: number; model?: string } = {}): Promise<string> {
+  const images = files;
   const p = aiProvider();
   if (!p) throw new Error("Pembacaan otomatis belum aktif: isi ANTHROPIC_API_KEY atau GEMINI_API_KEY di Vercel");
   let text = "";
@@ -102,9 +117,9 @@ async function askAi(images: string[], prompt: string): Promise<string> {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
-        model: env("PETTY_CASH_AI_MODEL") || "claude-sonnet-5-5",
-        max_tokens: 300 * images.length + 200,
-        messages: [{ role: "user", content: [...images.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })), { type: "text", text: prompt }] }],
+        model: opts.model || env("PETTY_CASH_AI_MODEL") || "claude-sonnet-5-5",
+        max_tokens: opts.maxTokens ?? 300 * images.length + 200,
+        messages: [{ role: "user", content: [...images.map((f) => (f.mime === "application/pdf" ? { type: "document", source: { type: "base64", media_type: f.mime, data: f.data } } : { type: "image", source: { type: "base64", media_type: f.mime, data: f.data } })), { type: "text", text: prompt }] }],
       }),
       signal: AbortSignal.timeout(55_000),
     });
@@ -129,15 +144,15 @@ async function askAi(images: string[], prompt: string): Promise<string> {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
         body: JSON.stringify({
-          contents: [{ parts: [...images.map((data) => ({ inline_data: { mime_type: "image/jpeg", data } })), { text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0, ...(extra ?? {}) },
+          contents: [{ parts: [...images.map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } })), { text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0, ...(opts.maxTokens ? { maxOutputTokens: opts.maxTokens } : {}), ...(extra ?? {}) },
         }),
         signal: AbortSignal.timeout(ms),
       }).catch(() => null);
     for (const model of models) {
       if (Date.now() > deadline - 6_000) break;
       // one slow model must not eat the whole minute: ~20 s per try (more for a 4-page batch)
-      const budget = () => Math.max(6_000, Math.min(images.length > 1 ? 30_000 : 20_000, deadline - Date.now()));
+      const budget = () => Math.max(6_000, Math.min(opts.maxTokens ? 45_000 : images.length > 1 ? 30_000 : 20_000, deadline - Date.now()));
       const t0 = Date.now();
       const extra = thinkingOff(model);
       let res = await call(model, extra, budget());

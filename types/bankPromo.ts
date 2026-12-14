@@ -1,0 +1,56 @@
+import type { PromoRange } from "./samsungPromo";
+
+/** One tier of a bank promo: spend from `min` (to `max`, null = no upper limit) gets `value` Rupiah off / cashback. */
+export interface BankTier {
+  min: number;
+  max: number | null;
+  value: number;
+}
+
+/** "bank" = credit/debit card promo (BCA, Mandiri, …); "bnpl" = paylater / financing (Kredivo, HCI, …). */
+export type BankPromoKind = "bank" | "bnpl";
+
+/** One promo line of a program letter (one bank / provider and one scheme). */
+export interface BankPromoItem {
+  id: string;
+  kind: BankPromoKind;
+  /** "BCA", "Mandiri", "BRI CC & Debit", "Kredivo", … */
+  provider: string;
+  /** "Direct Discount", "Free Waive 1x", "True Zero", "Double Zero / Cicilan 0%", … */
+  name: string;
+  /** How it is given: "Potong di depan · MOP Cashback Bank", "CB by Billing maks. 5 bulan", "Bunga 0%, tanpa DP, admin 6%", … */
+  scheme: string;
+  /** "3, 6, 12, 18 & 24 bln", "Full Payment", … */
+  tenor: string;
+  /** Discount / cashback per spend tier (empty for financing promos without a discount). */
+  tiers: BankTier[];
+  /** Minimum transaction when there are no tiers (financing), else null. */
+  minTrx: number | null;
+  /** Products it applies to: "Semua produk", "Apple only", "iPhone 18 Pro & Pro Max", … */
+  products: string;
+  /** MOP / remarks / voucher codes to input at the cashier. */
+  codes: string[];
+  ranges: PromoRange[];
+  /** Short extra conditions for this line ("Wajib EDC PVS", "Shark Ninja maks. 12 bln", …). */
+  notes: string[];
+}
+
+/** One imported program letter (PDF / Excel). Several letters can run at the same time. */
+export interface BankPromoLetter {
+  id: string;
+  title: string;
+  /** File name it was read from. */
+  source: string;
+  /** Period of the whole letter (each item has its own too). */
+  ranges: PromoRange[];
+  /** General terms & conditions (numbered list of the letter). */
+  terms: string[];
+  items: BankPromoItem[];
+  updatedAt: string;
+  updatedBy: string;
+}
+
+/** Everything stored in master tab `APP_BankPromo` (one row per letter). */
+export interface BankPromo {
+  letters: BankPromoLetter[];
+}
