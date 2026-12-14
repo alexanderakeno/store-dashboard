@@ -40,6 +40,32 @@ async function toJpeg(bytes: Uint8Array, path: string): Promise<string> {
   return c.toDataURL("image/jpeg", 0.85).replace(/^data:image\/jpeg;base64,/, "");
 }
 
+/**
+ * What the AI read per picture, kept in this browser: uploading the same file again only sends the
+ * pictures that failed (saves AI quota and time). Key = cheap hash of the JPEG.
+ */
+const CACHE = "sd-sspptx:";
+const picKey = (b64: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < b64.length; i += 7) h = Math.imul(h ^ b64.charCodeAt(i), 16777619);
+  return `${CACHE}${b64.length}:${(h >>> 0).toString(36)}`;
+};
+const cacheGet = (k: string): unknown => {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? JSON.parse(v) : null;
+  } catch {
+    return null;
+  }
+};
+const cacheSet = (k: string, v: unknown) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {
+    // storage full / blocked: just don't cache
+  }
+};
+
 async function askSection(images: string[], title: string, cover: string, context: string): Promise<unknown> {
   const r = await postJson("/api/samsung-promo/extract", { images, title, cover, context });
   const j = await r.json().catch(() => ({}));
@@ -103,14 +129,24 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
       const b = zip.bytes(path);
       if (b) {
         const pic = await toJpeg(b, path);
+        const key = picKey(pic);
+        const cached = cacheGet(key);
+        if (cached) {
+          add(cached);
+          read++;
+          progress(`AI membaca gambar ${read}/${total} (tersimpan dari upload sebelumnya)`);
+          return;
+        }
         // "kuota habis" / busy (rate limit per minute): everyone waits, then try again — up to 4 tries
         for (let attempt = 1; ; attempt++) {
           try {
-            add(await slot(async () => {
+            const data = await slot(async () => {
               const wait = pauseUntil - Date.now();
               if (wait > 0) await sleep(wait);
               return askSection([pic], sec.title, cover, context());
-            }));
+            });
+            add(data);
+            cacheSet(key, data);
             break;
           } catch (e) {
             const msg = (e as Error).message;
@@ -179,8 +215,10 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
     }
   };
 
+  const failedPics = parsed?.warnings.filter((w) => /gambar gagal dibaca/.test(w)).length ?? 0;
+  const [force, setForce] = useState(false);
   const save = async () => {
-    if (!parsed) return;
+    if (!parsed || (failedPics && !force)) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -225,8 +263,15 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
         </div>
       )}
       {msg && <div className={`alert ${msg.ok ? "ok" : "warn"} small`}>{msg.text}</div>}
+      {parsed && failedPics > 0 && (
+        <div className="alert warn small">
+          <b>{failedPics} gambar gagal dibaca</b> — kalau disimpan sekarang, promo di bagian itu hilang dari SOH & Price List. Upload ulang file yang sama
+          (nanti / setelah kuota AI pulih): gambar yang sudah terbaca tidak dibaca ulang, hanya yang gagal.
+          <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Tetap simpan walau belum lengkap</label>
+        </div>
+      )}
       {parsed && (
-        <button type="button" className="sd-btn primary w-full justify-center !py-3 !text-base" onClick={() => void save()} disabled={busy}>
+        <button type="button" className="sd-btn primary w-full justify-center !py-3 !text-base" onClick={() => void save()} disabled={busy || (failedPics > 0 && !force)}>
           {busy ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />} Simpan Promo Samsung
         </button>
       )}
