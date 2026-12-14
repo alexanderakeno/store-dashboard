@@ -71,7 +71,7 @@ export function Shell({ children, storeCode, storeName, userName, isAdmin, isOwn
         <Header storeCode={storeCode} userName={userName} isAdmin={isAdmin} fixture={fixture} onMenu={() => setOpen(true)} collapsed={collapsed} onExpand={toggleCollapsed} />
         {children}
         <TableFit />
-        {!isPromotor && <ScanPrice />}
+        <ScanPrice sohOnly={isPromotor} />
       </main>
     </div>
   );
