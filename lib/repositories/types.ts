@@ -50,10 +50,10 @@ export interface MonthRaw {
 }
 
 /** App inputs (BNPL, feedback, weekly reason, checklist…) stored in master sheet `APP_Records`. */
-export type RecordKind = "bnpl" | "feedback" | "reason" | "checklist-spv" | "checklist-staff" | "report" | "so-pic" | AgencyKind;
+export type RecordKind = "bnpl" | "feedback" | "reason" | "checklist-spv" | "checklist-staff" | "report" | "so-pic" | "device-alias" | AgencyKind;
 /** Markas AI agency (owner only): kept out of RECORD_KINDS so /api/records never serves or writes them. */
 export type AgencyKind = "agency-content" | "agency-faq" | "agency-wa";
-export const RECORD_KINDS: readonly RecordKind[] = ["bnpl", "feedback", "reason", "checklist-spv", "checklist-staff", "report", "so-pic"];
+export const RECORD_KINDS: readonly RecordKind[] = ["bnpl", "feedback", "reason", "checklist-spv", "checklist-staff", "report", "so-pic", "device-alias"];
 
 export interface AppRecord {
   kind: RecordKind;

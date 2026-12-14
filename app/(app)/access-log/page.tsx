@@ -11,6 +11,8 @@ import { timeAgo } from "@/lib/format";
 import type { SearchParams } from "@/lib/page";
 import { withQuery } from "@/lib/qs";
 import { dataSource } from "@/lib/repositories";
+import { DEVICE_ALIAS_DATE, deviceAliases } from "@/lib/deviceAlias";
+import { DeviceName } from "@/components/modules/DeviceName";
 import type { AccessEntry } from "@/types/access";
 
 export const dynamic = "force-dynamic";
@@ -45,12 +47,13 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
 
   const ds = dataSource();
   let error: string | null = null;
-  const [users, entries] = await Promise.all([
+  const [users, entries, aliases] = await Promise.all([
     ds.listUsers().catch(() => []),
     ds.listAccess(READ_LIMIT).catch((e: Error) => {
       error = e.message;
       return [] as AccessEntry[];
     }),
+    deviceAliases(),
   ]);
   const adminNik = normalizeNik(cfg.adminNik) ?? cfg.adminNik;
   const accounts = [
@@ -59,6 +62,8 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
   ];
   const nameOf = new Map(accounts.map((a) => [a.nik, a.name]));
   const who = (n: string, fallback = "") => fallback || nameOf.get(n) || `NIK ${n}`;
+  // device codes given a name (e.g. a shared promotor login used by one person): shown instead of the account name
+  const whoOn = (n: string, fallback: string, deviceId: string) => (deviceId && aliases[deviceId]) || who(n, fallback);
 
   const period = filterAccess(entries, { from, to, timeZone: tz });
   const mine = nik ? period.filter((e) => e.nik === nik) : period;
@@ -185,7 +190,8 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
                 <span className="w-24 shrink-0 pt-px font-mono text-xs font-bold text-slate-900">#{d.deviceId}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm">
-                    {!nik && <b>{who(d.nik)} · </b>}
+                    <DeviceName code={d.deviceId} fallback={who(d.nik)} aliases={aliases} date={DEVICE_ALIAS_DATE} />
+                    {" · "}
                     {d.device || "Device tidak dikenal"}
                   </span>
                   <span className="block text-xs text-slate-500">
@@ -217,7 +223,7 @@ export default async function AccessLogPage({ searchParams }: { searchParams: Se
                     <span className={`sd-dot ${w.dot} mt-1.5`} aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm">
-                        <b>{who(e.nik, e.name)}</b> <span className={e.event === "login_failed" ? "font-semibold text-rose-600" : "text-slate-600"}>{w.text}</span>
+                        <b>{whoOn(e.nik, e.name, e.deviceId)}</b> <span className={e.event === "login_failed" ? "font-semibold text-rose-600" : "text-slate-600"}>{w.text}</span>
                       </span>
                       <span className="block truncate text-xs text-slate-500">
                         {[e.location.split(",")[0], e.device].filter(Boolean).join(" · ") || e.ip}
