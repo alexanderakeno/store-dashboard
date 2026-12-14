@@ -69,13 +69,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
             {trafficMonth ? <TrafficForm key={trafficMonth} month={trafficMonth} days={trafficDays} initial={trafficInit} /> : <EmptyBlock title="Daftarkan bulan dulu" need={false} />}
           </Panel>
 
-          <Panel title="Akun viewer" desc="Read-only; admin diatur lewat env.">
+          <Panel title="Akun viewer" desc="Read-only; admin diatur lewat env. Akun promotor hanya bisa membuka menu SOH (tanpa form stock opname).">
             <div className="sd-table-wrap">
               <table className="sd-table">
-                <thead><tr><th>NIK</th><th>Nama</th><th>Status</th></tr></thead>
+                <thead><tr><th>NIK / ID</th><th>Nama</th><th>Jenis</th><th>Status</th></tr></thead>
                 <tbody>
-                  {users.map((u) => <tr key={u.nik}><td>{u.nik}</td><td>{u.name}</td><td>{u.active ? <span className="sd-badge green">aktif</span> : <span className="sd-badge slate">nonaktif</span>}</td></tr>)}
-                  {users.length === 0 && <tr><td colSpan={3} className="text-slate-500">Belum ada akun viewer.</td></tr>}
+                  {users.map((u) => <tr key={u.nik}><td>{u.nik}</td><td>{u.name}</td><td>{u.role === "promotor" ? <span className="sd-badge violet">promotor</span> : <span className="sd-badge blue">staff</span>}</td><td>{u.active ? <span className="sd-badge green">aktif</span> : <span className="sd-badge slate">nonaktif</span>}</td></tr>)}
+                  {users.length === 0 && <tr><td colSpan={4} className="text-slate-500">Belum ada akun viewer.</td></tr>}
                 </tbody>
               </table>
             </div>

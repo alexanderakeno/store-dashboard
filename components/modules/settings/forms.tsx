@@ -95,6 +95,7 @@ export function TrafficForm({ month, days, initial }: { month: string; days: str
 
 export function UserForm() {
   const router = useRouter();
+  const [role, setRole] = useState<"viewer" | "promotor">("viewer");
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
   const save = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -104,7 +105,7 @@ export function UserForm() {
     setBusy(true);
     setStatus(null);
     try {
-      await send("/api/users", "POST", { nik: fd.get("nik"), name: fd.get("name"), password: fd.get("password"), active: fd.get("active") === "on" });
+      await send("/api/users", "POST", { nik: fd.get("nik"), name: fd.get("name"), password: fd.get("password"), active: fd.get("active") === "on", role });
       setStatus({ kind: "ok", text: "Akun tersimpan" });
       form.reset();
       router.refresh();
@@ -116,13 +117,24 @@ export function UserForm() {
   };
   return (
     <form className="stack" onSubmit={save}>
+      <label className="field">
+        Jenis akun
+        <select className="sd-select" value={role} onChange={(e) => setRole(e.target.value as "viewer" | "promotor")}>
+          <option value="viewer">Staff — login dengan NIK, lihat semua menu (read-only)</option>
+          <option value="promotor">Promotor — login dengan ID teks, hanya menu SOH</option>
+        </select>
+      </label>
       <div className="grid c2">
-        <label className="field">NIK<input name="nik" type="text" inputMode="numeric" required /></label>
-        <label className="field">Nama<input name="name" type="text" maxLength={80} /></label>
+        {role === "promotor" ? (
+          <label className="field">ID login<input key="id" name="nik" type="text" maxLength={40} placeholder="mis. Promotor Toko A" required /></label>
+        ) : (
+          <label className="field">NIK<input key="nik" name="nik" type="text" inputMode="numeric" required /></label>
+        )}
+        <label className="field">Nama{role === "promotor" ? " (opsional)" : ""}<input name="name" type="text" maxLength={80} /></label>
       </div>
       <label className="field">Password (min 8; kosongkan jika hanya mengubah nama/status)<input name="password" type="password" autoComplete="new-password" /></label>
       <label className="row small"><input name="active" type="checkbox" defaultChecked /> Aktif</label>
-      <div><button className="btn primary" type="submit" disabled={busy}>Simpan akun viewer</button></div>
+      <div><button className="btn primary" type="submit" disabled={busy}>Simpan akun</button></div>
       <StatusLine s={status} />
     </form>
   );

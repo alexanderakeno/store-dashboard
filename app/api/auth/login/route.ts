@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     assertSameOrigin(req);
     const body = await jsonBody<{ nik?: string; password?: string }>(req);
-    const nik = String(body.nik ?? "").trim().slice(0, 32);
+    const nik = String(body.nik ?? "").trim().slice(0, 40);
     const password = String(body.password ?? "").slice(0, 200);
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
     // every browser gets its own random code, so the access log can tell two devices of the same type apart
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       // only a plausible NIK (digits) is stored, so a failed login can't write arbitrary text to the sheet
       const failedNik = normalizeNik(nik);
       if (failedNik) recordAccess(req, "login_failed", { nik: failedNik.slice(0, 20) }, "", deviceId);
-      return withDevice(NextResponse.json({ error: "NIK atau password salah" }, { status: 401 }));
+      return withDevice(NextResponse.json({ error: "NIK / ID atau password salah" }, { status: 401 }));
     }
     clearFailures(ip, nik);
     recordAccess(req, "login", session, "", deviceId);

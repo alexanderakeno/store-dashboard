@@ -39,3 +39,8 @@ test("Monitoring Staff notes skip empty rows", () => {
   assert.equal(notes?.[0].date, "2026-12-05");
   assert.equal(notes?.[0].status, "Selesai");
 });
+
+test("promotor login ID ignores case and extra spaces", async () => {
+  const { loginIdKey } = await import("@/lib/domain/normalize");
+  assert.equal(loginIdKey("  Promotor   Digiplus Kokas "), loginIdKey("promotor digiplus kokas"));
+});

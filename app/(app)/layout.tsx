@@ -16,6 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         userName={session.name}
         isAdmin={session.role === "admin"}
         isOwner={isOwner(session)}
+        isPromotor={session.role === "promotor"}
         fixture={cfg.dataSource === "fixture"}
       >
         {children}

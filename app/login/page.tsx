@@ -24,7 +24,7 @@ export default function LoginPage() {
         <div className="card stack">
           <div>
             <h1>{cfg.storeName || cfg.appName}</h1>
-            <div className="small muted">Masuk dengan NIK dan password</div>
+            <div className="small muted">Masuk dengan NIK (staff) atau ID (promotor) dan password</div>
           </div>
           {problems.length > 0 && (
             <div className="alert error small">

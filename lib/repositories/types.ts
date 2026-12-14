@@ -22,7 +22,7 @@ export interface MonthEntry {
   updatedBy: string;
 }
 
-export type Role = "admin" | "viewer";
+export type Role = "admin" | "viewer" | "promotor";
 
 /** Viewer accounts (master sheet `APP_Users`). Admin lives in env, never here. */
 export interface AppUser {

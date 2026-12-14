@@ -7,7 +7,7 @@ export const SESSION_TTL_SECONDS = 12 * 60 * 60;
 export interface Session {
   nik: string;
   name: string;
-  role: "admin" | "viewer";
+  role: "admin" | "viewer" | "promotor";
 }
 
 function key(): Uint8Array {
@@ -29,7 +29,7 @@ export async function verifySession(token: string | undefined): Promise<Session 
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    const role = payload.role === "admin" ? "admin" : "viewer";
+    const role = payload.role === "admin" ? "admin" : payload.role === "promotor" ? "promotor" : "viewer";
     if (!payload.sub) return null;
     return { nik: payload.sub, name: String(payload.name ?? payload.sub), role };
   } catch {

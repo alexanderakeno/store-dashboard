@@ -9,7 +9,7 @@ export interface AccessEntry {
   nik: string;
   /** Account name at the time (empty for a failed login with an unknown NIK). */
   name: string;
-  role: "admin" | "viewer" | "";
+  role: "admin" | "viewer" | "promotor" | "";
   event: AccessEvent;
   /** Pathname without query string (views only). */
   path: string;

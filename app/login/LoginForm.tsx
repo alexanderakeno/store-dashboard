@@ -61,8 +61,8 @@ function Form() {
     <div className="login-box" ref={box}>
       <form className={`stack login-form${hello ? " is-hidden" : ""}`} onSubmit={onSubmit} aria-hidden={!!hello}>
         <label className="field">
-          NIK
-          <input name="nik" type="text" inputMode="numeric" autoComplete="username" required autoFocus />
+          NIK / ID
+          <input name="nik" type="text" autoComplete="username" autoCapitalize="none" required autoFocus />
         </label>
         <label className="field">
           Password

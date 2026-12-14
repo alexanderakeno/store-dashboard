@@ -132,7 +132,7 @@ export class FixtureSource implements DataSource {
   }
   async saveUser(user: AppUser) {
     const s = store();
-    s.users = [...s.users.filter((u) => u.nik !== user.nik), { ...user, role: "viewer" }];
+    s.users = [...s.users.filter((u) => u.nik !== user.nik), { ...user, role: user.role === "promotor" ? "promotor" : "viewer" }];
   }
   async listRecords(kind: RecordKind, prefix: string) {
     return store().records.filter((r) => r.kind === kind && r.date.startsWith(prefix));

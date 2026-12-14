@@ -86,7 +86,9 @@ function Tabs({ kosong, count }: { kosong: boolean; count?: number }) {
 export default async function SohPage({ searchParams }: { searchParams: SearchParams }) {
   const p = await loadPage(searchParams);
   if (p.state !== "ok") return <PageStatus title="SOH" p={p} />;
-  const manage = <Link href="/upload#soh" prefetch={false} className="sd-btn">Kelola SOH</Link>;
+  // promotor accounts: stock only — no SO forms, no links to other menus
+  const promotor = p.session.role === "promotor";
+  const manage = promotor ? undefined : <Link href="/upload#soh" prefetch={false} className="sd-btn">Kelola SOH</Link>;
   const intro = "SOH per kategori dari PDF Sales Dashboard V6 / Excel Stock Position Report · Qty Sold dari Sales Person.";
 
   let soh: SohSnapshot | null;
@@ -148,8 +150,8 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
   const items = soh.items.filter((x) => !hidden.has(x.article.trim().toUpperCase()) && !isNonStock(x));
   const accPrices = accPriceMap(acc?.items ?? [], items);
   // manual stock opname form per brand / PIC (PIC from tab PIC ACC of this month's file)
-  const accList = accRows(acc?.items ?? [], items);
-  const soList = (await soBrandsWithPic(accList, today.slice(0, 7))).brands;
+  const accList = promotor ? [] : accRows(acc?.items ?? [], items);
+  const soList = promotor ? [] : (await soBrandsWithPic(accList, today.slice(0, 7))).brands;
   const appleSo = soApple(accList)[0];
 
   return (
@@ -160,8 +162,8 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
         actions={manage}
       />
       <Tabs kosong={false} count={kosongCount} />
-      <SoFormDownload brands={soList} sohDate={soh.date ? dmy(soh.date) : "terakhir"} apple={appleSo ? { articles: appleSo.articles, qty: appleSo.qty } : null} />
-      <SohView categories={soh.categories} packed={packSohRows(sohRows(items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
+      {!promotor && <SoFormDownload brands={soList} sohDate={soh.date ? dmy(soh.date) : "terakhir"} apple={appleSo ? { articles: appleSo.articles, qty: appleSo.qty } : null} />}
+      <SohView priceLink={!promotor} categories={soh.categories} packed={packSohRows(sohRows(items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
     </div>
   );
 }

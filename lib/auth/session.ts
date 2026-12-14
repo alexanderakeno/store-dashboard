@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { appConfig } from "@/config/app";
-import { normalizeNik } from "@/lib/domain/normalize";
+import { loginIdKey, normalizeNik } from "@/lib/domain/normalize";
 import { dataSource } from "@/lib/repositories";
 import { SESSION_COOKIE, verifySession, type Session } from "./token";
 
@@ -74,7 +74,9 @@ export async function authenticate(nikInput: string, password: string): Promise<
     const ok = cfg.adminPasswordHash ? await bcrypt.compare(password, cfg.adminPasswordHash) : false;
     return ok ? { nik, name: cfg.adminName, role: "admin" } : null;
   }
-  const user = (await dataSource().listUsers()).find((u) => u.nik === nik && u.active && u.passwordHash);
+  // staff log in with their NIK; promotor accounts with a text ID (case-insensitive)
+  const key = loginIdKey(nikInput);
+  const user = (await dataSource().listUsers()).find((u) => u.active && u.passwordHash && (u.role === "promotor" ? loginIdKey(u.nik) === key : u.nik === nik));
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-  return ok && user ? { nik: user.nik, name: user.name, role: "viewer" } : null;
+  return ok && user ? { nik: user.nik, name: user.name, role: user.role === "promotor" ? "promotor" : "viewer" } : null;
 }
