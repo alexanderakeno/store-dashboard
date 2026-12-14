@@ -21,7 +21,7 @@ interface Cfb {
 }
 
 /** Requests to the AI at the same time (all sections together). */
-const CONCURRENCY = 4;
+const CONCURRENCY = 3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** A slide picture → JPEG base64 (white background, at most 1800 px wide / high). */
@@ -51,7 +51,8 @@ async function askSection(images: string[], title: string, cover: string, contex
  * The deck (.pptx): every slide picture is read by the AI on its own (small answer = fast, no timeouts),
  * at most CONCURRENCY requests at a time over all sections. The first picture of a section goes first so
  * the others get its sheet names as context; the rest of the section then runs in parallel.
- * A picture that fails is retried once; what still fails becomes a warning.
+ * A picture that fails is retried once; on "quota / busy" every request pauses (25 s, 50 s, 75 s) and
+ * tries again. What still fails becomes a warning.
  */
 async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed> {
   const XLSX = (await loadSheetJS()) as unknown as Cfb;
@@ -86,6 +87,7 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
     }
   };
   const total = sections.reduce((a, s) => a + s.images.length, 0);
+  let pauseUntil = 0;
   let read = 0;
   const one = async (si: number) => {
     const sec = sections[si];
@@ -101,14 +103,26 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
       const b = zip.bytes(path);
       if (b) {
         const pic = await toJpeg(b, path);
-        try {
-          add(await slot(() => askSection([pic], sec.title, cover, context())));
-        } catch {
-          await sleep(2500);
+        // "kuota habis" / busy (rate limit per minute): everyone waits, then try again — up to 4 tries
+        for (let attempt = 1; ; attempt++) {
           try {
-            add(await slot(() => askSection([pic], sec.title, cover, context())));
+            add(await slot(async () => {
+              const wait = pauseUntil - Date.now();
+              if (wait > 0) await sleep(wait);
+              return askSection([pic], sec.title, cover, context());
+            }));
+            break;
           } catch (e) {
-            failed.push(`${sec.title}: 1 gambar gagal dibaca (${(e as Error).message})`);
+            const msg = (e as Error).message;
+            const quota = /kuota|sibuk|429|rate/i.test(msg);
+            if (attempt >= (quota ? 4 : 2)) {
+              failed.push(`${sec.title}: 1 gambar gagal dibaca (${msg.slice(0, 120)})`);
+              break;
+            }
+            if (quota) {
+              pauseUntil = Math.max(pauseUntil, Date.now() + 25_000 * attempt);
+              progress(`Kuota AI penuh, menunggu ${25 * attempt} detik lalu lanjut… (gambar ${read}/${total})`);
+            } else await sleep(2500);
           }
         }
       }
