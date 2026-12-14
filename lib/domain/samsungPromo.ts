@@ -167,7 +167,11 @@ export function variantPromo(name: string, promo: SamsungPromo, today: ISODate, 
     }
   const items = [...seen.values()].sort((a, b) => (a.state === b.state ? 0 : a.state === "aktif" ? -1 : 1) || order[a.kind] - order[b.kind] || b.value - a.value);
   if (!items.length && !info.size) return null;
-  const pwp = Math.max(0, ...items.filter((i) => i.kind === "PWP" && i.state === "aktif").map((i) => i.value));
+  // an "ADDITIONAL PWP BOOSTER" sheet comes on top of the base PWP (own promo code, used together)
+  const booster = (i: VariantPromoItem) => /BOOSTER|ADDITIONAL|TAMBAHAN/i.test(i.sheet);
+  const pwpOf = (list: VariantPromoItem[]) => Math.max(0, ...list.map((i) => i.value));
+  const livePwp = items.filter((i) => i.kind === "PWP" && i.state === "aktif");
+  const pwp = pwpOf(livePwp.filter((i) => !booster(i))) + pwpOf(livePwp.filter(booster));
   return { items, cash: bestCash(items, excl), pwp, info: [...info], etp: [] };
 }
 
@@ -228,6 +232,8 @@ export interface EtpPromo {
   name: string;
   period: string;
   state: PromoState;
+  /** Cashback in Rupiah when the file gives it (0 = "nilai sesuai ETP"). */
+  value: number;
 }
 
 /**
@@ -253,7 +259,7 @@ export function etpPromos(name: string, programs: PromoProgram[], today: ISODate
     if (rowConn && !e.conns.has("") && !e.conns.has(rowConn)) continue;
     const state = promoState(p.ranges, today);
     if (state === "selesai") continue;
-    out.push({ no: p.no, type: p.type, name: p.name, period: p.period, state });
+    out.push({ no: p.no, type: p.type, name: p.name, period: p.period, state, value: p.value ?? 0 });
   }
   return out;
 }

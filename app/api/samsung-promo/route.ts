@@ -37,6 +37,7 @@ export async function POST(req: Request) {
       combine: str(p?.combine, 3000),
       stores: codes(p?.stores),
       codes: codes(p?.codes),
+      value: num(p?.value),
     }));
     const articles: PromoArticle[] = list<Record<string, unknown>>(b.articles, 5000, "artikel promo").map((a) => {
       const sheet = str(a?.sheet, 100);
