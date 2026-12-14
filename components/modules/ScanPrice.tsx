@@ -25,19 +25,20 @@ function readHistory(): Array<{ code: string; description: string; price: number
  * the price (accessories list / Android & Apple price list / SOH price), SRP, promo remark and stock.
  * Native BarcodeDetector where the browser has it (Chrome Android), ZXing otherwise (iPhone Safari).
  */
-export function ScanPrice() {
+/** `sohOnly`: accounts that may only open SOH (promotor) — "Lihat detail" always goes to SOH. */
+export function ScanPrice({ sohOnly = false }: { sohOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-14 items-center gap-2 rounded-full bg-blue-600 px-5 text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(37,99,235,.45)] active:scale-95 md:hidden print:hidden" aria-label="Scan harga barang">
         <ScanLine className="size-5" /> Scan Harga
       </button>
-      {open && <ScanOverlay onClose={() => setOpen(false)} />}
+      {open && <ScanOverlay onClose={() => setOpen(false)} sohOnly={sohOnly} />}
     </>
   );
 }
 
-function ScanOverlay({ onClose }: { onClose: () => void }) {
+function ScanOverlay({ onClose, sohOnly }: { onClose: () => void; sohOnly: boolean }) {
   const busy = useRef(false);
   const [typing, setTyping] = useState(false);
   const [result, setResult] = useState<Result>({ state: "idle" });
@@ -161,18 +162,18 @@ function ScanOverlay({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           )}
-          {result.state === "hit" && <HitCard hit={result.hit} onAgain={again} onClose={onClose} history={history} />}
+          {result.state === "hit" && <HitCard hit={result.hit} onAgain={again} onClose={onClose} history={history} sohOnly={sohOnly} />}
         </div>
       )}
     </div>
   );
 }
 
-function HitCard({ hit, onAgain, onClose, history }: { hit: Hit; onAgain: () => void; onClose: () => void; history: Array<{ code: string; description: string; price: number | null }> }) {
+function HitCard({ hit, onAgain, onClose, history, sohOnly }: { hit: Hit; onAgain: () => void; onClose: () => void; history: Array<{ code: string; description: string; price: number | null }>; sohOnly: boolean }) {
   const below = hit.price != null && hit.normal != null && hit.normal > hit.price;
   const moved = hit.price != null && hit.current != null && hit.current !== hit.price && !(below && hit.current === hit.normal);
   const save = below ? Math.round((1 - hit.price! / hit.normal!) * 100) : 0;
-  const detail = hit.src === "acc" ? "/pricelist?k=acc" : `/soh?s=${encodeURIComponent(hit.article)}`;
+  const detail = hit.src === "acc" && !sohOnly ? "/pricelist?k=acc" : `/soh?s=${encodeURIComponent(hit.article)}`;
   return (
     <div>
       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><Check className="size-3.5" /> Terbaca · {hit.code}</span>
