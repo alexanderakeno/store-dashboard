@@ -28,7 +28,7 @@ Aturan:
 
 /** Read up to a few pictures (JPEG base64) of one deck section; returns the parsed JSON answer. */
 export async function readSamsungSection(images: string[], title: string, cover: string, context: string): Promise<unknown> {
-  const reply = await askAiFiles(images.map((data) => ({ mime: "image/jpeg", data })), samsungSectionPrompt(title, cover, context), { maxTokens: 24_000 });
+  const reply = await askAiFiles(images.map((data) => ({ mime: "image/jpeg", data })), samsungSectionPrompt(title, cover, context), { maxTokens: images.length > 1 ? 24_000 : 12_000 });
   const m = reply.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("AI tidak mengembalikan data promo");
   try {
