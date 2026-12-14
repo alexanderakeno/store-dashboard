@@ -119,3 +119,8 @@ export function normalizeNik(value: unknown): string | null {
   const digits = s.replace(/\D/g, "");
   return digits.length >= 4 ? digits : null;
 }
+
+/** Text login ID (promotor accounts, e.g. "Promotor Digiplus Kokas"): case and extra spaces don't matter. */
+export function loginIdKey(value: unknown): string {
+  return String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
