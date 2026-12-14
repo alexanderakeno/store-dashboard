@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { parseSamsungPromo, type SheetGrid } from "@/lib/parsers/samsungPromo";
-import { assembleSamsungPptx, chunks, cleanAiSection, pptxSections, pptxSlides, type AiSection, type ZipLike } from "@/lib/parsers/samsungPptx";
+import { assembleSamsungPptx, cleanAiSection, pptxSections, pptxSlides, type AiSection, type ZipLike } from "@/lib/parsers/samsungPptx";
 import { loadSheetJS } from "./ImportRawForm";
 import { postJson } from "./postJson";
 
@@ -20,15 +20,15 @@ interface Cfb {
   CFB: { read(d: Uint8Array, o: { type: "array" }): unknown; find(c: unknown, path: string): { content: ArrayLike<number> } | null };
 }
 
-const PICS_PER_CALL = 4;
-const PARALLEL = 2;
+/** Requests to the AI at the same time (all sections together). */
+const CONCURRENCY = 4;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** A slide picture → JPEG base64 (white background, at most 2000 px wide / high). */
+/** A slide picture → JPEG base64 (white background, at most 1800 px wide / high). */
 async function toJpeg(bytes: Uint8Array, path: string): Promise<string> {
   const type = /\.png$/i.test(path) ? "image/png" : /\.gif$/i.test(path) ? "image/gif" : "image/jpeg";
   const bmp = await createImageBitmap(new Blob([bytes as BlobPart], { type }));
-  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * k);
   c.height = Math.round(bmp.height * k);
@@ -37,7 +37,7 @@ async function toJpeg(bytes: Uint8Array, path: string): Promise<string> {
   g.fillRect(0, 0, c.width, c.height);
   g.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
-  return c.toDataURL("image/jpeg", 0.88).replace(/^data:image\/jpeg;base64,/, "");
+  return c.toDataURL("image/jpeg", 0.85).replace(/^data:image\/jpeg;base64,/, "");
 }
 
 async function askSection(images: string[], title: string, cover: string, context: string): Promise<unknown> {
@@ -48,8 +48,10 @@ async function askSection(images: string[], title: string, cover: string, contex
 }
 
 /**
- * The deck (.pptx): pictures of every section read by the AI, a few per request, sections two at a
- * time. A request that fails is retried once, then picture by picture; what still fails becomes a warning.
+ * The deck (.pptx): every slide picture is read by the AI on its own (small answer = fast, no timeouts),
+ * at most CONCURRENCY requests at a time over all sections. The first picture of a section goes first so
+ * the others get its sheet names as context; the rest of the section then runs in parallel.
+ * A picture that fails is retried once; what still fails becomes a warning.
  */
 async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed> {
   const XLSX = (await loadSheetJS()) as unknown as Cfb;
@@ -70,15 +72,24 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
   const year = Number(cover.match(/\b(20\d{2})\b/)?.[1] ?? new Date().getFullYear());
   const results: AiSection[] = new Array(sections.length);
   const failed: string[] = [];
-  let done = 0;
+  // a tiny semaphore: at most CONCURRENCY AI requests at a time
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  const slot = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= CONCURRENCY) await new Promise<void>((r) => waiting.push(r));
+    active++;
+    try {
+      return await fn();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
+  const total = sections.reduce((a, s) => a + s.images.length, 0);
+  let read = 0;
   const one = async (si: number) => {
     const sec = sections[si];
     const merged: AiSection = { title: sec.title, rows: [], sheets: [], pairs: [] };
-    const pics: string[] = [];
-    for (const p of sec.images) {
-      const b = zip.bytes(p);
-      if (b) pics.push(await toJpeg(b, p));
-    }
     const context = () => (merged.rows.length || merged.sheets.length ? JSON.stringify({ rows: merged.rows.map((r) => [r.product, r.type, r.value, r.code, r.period]), sheets: merged.sheets.map((s) => s.name) }).slice(0, 5000) : "");
     const add = (raw: unknown) => {
       const c = cleanAiSection(raw, sec.title, year);
@@ -86,33 +97,31 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
       merged.sheets.push(...c.sheets);
       merged.pairs.push(...c.pairs);
     };
-    for (const part of chunks(pics, PICS_PER_CALL)) {
-      try {
-        add(await askSection(part, sec.title, cover, context()));
-      } catch {
-        await sleep(4000);
+    const readPic = async (path: string) => {
+      const b = zip.bytes(path);
+      if (b) {
+        const pic = await toJpeg(b, path);
         try {
-          add(await askSection(part, sec.title, cover, context()));
+          add(await slot(() => askSection([pic], sec.title, cover, context())));
         } catch {
-          for (const pic of part) {
-            try {
-              add(await askSection([pic], sec.title, cover, context()));
-            } catch (e) {
-              failed.push(`${sec.title}: 1 gambar gagal dibaca (${(e as Error).message})`);
-            }
+          await sleep(2500);
+          try {
+            add(await slot(() => askSection([pic], sec.title, cover, context())));
+          } catch (e) {
+            failed.push(`${sec.title}: 1 gambar gagal dibaca (${(e as Error).message})`);
           }
         }
       }
-    }
+      read++;
+      progress(`AI membaca gambar ${read}/${total} · bagian ${sec.title.replace(/^PROMO\s*/i, "")}`);
+    };
+    const [first, ...rest] = sec.images;
+    if (first) await readPic(first);
+    await Promise.all(rest.map(readPic));
     results[si] = merged;
-    done++;
-    progress(`AI membaca bagian ${done}/${sections.length}: ${sec.title.replace(/^PROMO\s*/i, "")}`);
   };
-  progress(`AI membaca ${sections.length} bagian promo… (± ${Math.ceil(sections.length / PARALLEL) * 30} detik)`);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, sections.length) }, async () => {
-    while (next < sections.length) await one(next++);
-  }));
+  progress(`AI membaca ${total} gambar dari ${sections.length} bagian promo… (± ${Math.max(1, Math.ceil((total / CONCURRENCY) * 15 / 60))} menit)`);
+  await Promise.all(sections.map((_, si) => one(si)));
   const title = f.name.replace(/\.pptx$/i, "");
   const r = assembleSamsungPptx(results.filter(Boolean), { title, source: f.name, cover, year });
   if (!r.programs.length && !r.articles.length) throw new Error(failed[0] ?? "AI tidak menemukan tabel promo di file ini.");
