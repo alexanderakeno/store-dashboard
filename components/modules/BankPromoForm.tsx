@@ -59,7 +59,7 @@ function toBase64(f: File): Promise<string> {
  * Import a bank / BNPL program letter (PDF, image or Excel): the AI reads it into promo lines,
  * the admin checks the result, then saves. Several letters can be stored at once.
  */
-export function BankPromoForm({ existing = [] }: { existing?: Array<{ id: string; title: string }> }) {
+export function BankPromoForm({ existing = [], sheetUrl = "" }: { existing?: Array<{ id: string; title: string }>; sheetUrl?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -67,79 +67,128 @@ export function BankPromoForm({ existing = [] }: { existing?: Array<{ id: string
   const [wait, setWait] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  /** Read a file into a promo with the AI (cached per file content, retries by itself when the AI is busy). */
+  const readWithAi = async (body: Record<string, string>): Promise<Draft> => {
+    const k = await hashOf(body.text ?? body.data ?? "");
+    const hit = cacheGet(k);
+    if (hit) return hit;
+    for (let attempt = 0; ; attempt++) {
+      const r = await postJson("/api/bank-promo/extract", body);
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        cacheSet(k, j.letter as Draft);
+        return j.letter as Draft;
+      }
+      const err = String(j.error ?? `Gagal (HTTP ${r.status})`);
+      if (attempt >= 2 || /belum aktif/i.test(err) || !(BUSY.test(err) || r.status >= 500)) throw new Error(err);
+      for (let s = 30 * (attempt + 1); s > 0; s--) {
+        setWait(`AI sedang penuh, coba lagi otomatis dalam ${s} detik… (${attempt + 1}/2)`);
+        await sleep(1000);
+      }
+      setWait("");
+    }
+  };
+
+  /** Save a checked letter to the dashboard (asks first when it replaces a program with the same name). */
+  const save = async (d: Draft | null = draft) => {
+    if (!d) return false;
+    const same = existing.find((e) => e.id === d.id);
+    if (same && !confirm(`Program "${same.title}" sudah ada dan akan DIGANTI dengan file ini.\nVersi lama tetap disimpan sebagai cadangan dan bisa dipulihkan.\n\nLanjutkan?`)) {
+      setDraft(d);
+      return false;
+    }
+    setBusy("save");
+    try {
+      const r = await postJson("/api/bank-promo", { letter: d });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
+      setDraft(null);
+      if (input.current) input.current.value = "";
+      router.refresh();
+      return String(j.message ?? "Tersimpan");
+    } catch (e) {
+      setDraft(d);
+      setMsg({ ok: false, text: (e as Error).message });
+      return false;
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /**
+   * Upload: file → Google Sheet tab "Raw Promo" (cleared first: raw cells in column T+, promo in the template columns A–P)
+   * → read back from the sheet → saved to the dashboard. When nothing could be read, the admin fills A–P in the sheet
+   * and presses "Ambil dari Google Sheet".
+   */
   const pick = async (f: File | undefined) => {
     setDraft(null);
     setMsg(null);
     if (!f) return;
     if (f.size > MAX_FILE) return setMsg({ ok: false, text: "File lebih dari 3 MB. Kompres / pecah PDF-nya dulu." });
     setBusy("read");
+    let aiError = "";
+    // file → sheet "Raw Promo" (cleared first); returns the promo read back from the sheet's template columns
+    const toSheet = async (raw: unknown[][], read: Draft | null): Promise<Draft | null> => {
+      const t = read && read.items.length ? letterToTemplate(read) : null;
+      setWait('Menyalin ke Google Sheet "Raw Promo"…');
+      const r = await postJson("/api/bank-promo/raw", { source: f.name, template: t ? t.rows.slice(1) : [], terms: t ? t.terms.slice(1).map((x) => x[0]) : [], raw });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? `Gagal menulis ke Google Sheet (HTTP ${r.status})`);
+      return (j.letter as Draft | null) ?? null;
+    };
     try {
-      let body: Record<string, string>;
+      let raw: unknown[][] = [];
+      let read: Draft | null = null;
+      let aiBody: Record<string, string> | null = null;
       if (/\.xlsx?$/i.test(f.name)) {
         const XLSX = await loadSheetJS();
         const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array" });
         const grids: Grids = Object.fromEntries(wb.SheetNames.map((name) => [name, XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true }) as unknown[][]]));
-        // our own Excel layout: read right here, no AI, no quota, instant
-        if (isTemplate(grids)) {
-          const d = cleanLetter(parseTemplate(grids, f.name), f.name);
-          if (!d.items.length) throw new Error("Sheet Promo kosong: isi minimal satu baris bank / BNPL");
-          setDraft(d);
-          setMsg({ ok: true, text: "Dibaca langsung dari Format Promo Dashboard (tanpa AI)." });
-          return;
+        raw = wb.SheetNames.flatMap((name) => [[`### ${name}`], ...grids[name].filter((r) => r.some((c) => String(c ?? "").trim()))]);
+        if (isTemplate(grids)) read = cleanLetter(parseTemplate(grids, f.name), f.name); // our own layout: no AI
+        else {
+          const text = wb.SheetNames.map((name) => `### ${name}\n${grids[name].map((r) => r.map((c) => String(c ?? "").trim()).join(" | ").replace(/( \| )+$/, "")).filter((l) => l.replace(/[| ]/g, "")).join("\n")}`).join("\n\n");
+          aiBody = { name: f.name, text: text.slice(0, 190_000) };
         }
-        const text = wb.SheetNames.map((name) => `### ${name}\n${grids[name].map((r) => r.map((c) => String(c ?? "").trim()).join(" | ").replace(/( \| )+$/, "")).filter((l) => l.replace(/[| ]/g, "")).join("\n")}`).join("\n\n");
-        body = { name: f.name, text: text.slice(0, 190_000) };
       } else {
         const mime = f.type === "application/pdf" || /\.pdf$/i.test(f.name) ? "application/pdf" : f.type;
-        body = { name: f.name, mime, data: await toBase64(f) };
+        raw = [[`(file ${mime === "application/pdf" ? "PDF" : "gambar"}: ${f.name} — isi asli tidak bisa disalin ke sheet)`]];
+        aiBody = { name: f.name, mime, data: await toBase64(f) };
       }
-      const k = await hashOf(body.text ?? body.data ?? "");
-      const hit = cacheGet(k);
-      if (hit) {
-        setDraft({ ...hit, source: f.name });
-        setMsg({ ok: true, text: "File ini sudah pernah dibaca, hasilnya dipakai lagi (tanpa AI)." });
+      // the raw file goes to the sheet right away (even when the AI is slow / busy afterwards)
+      let fromSheet = await toSheet(raw, read);
+      if (aiBody) {
+        setWait("AI mengubah isi file ke template… (± 30–60 detik)");
+        read = await readWithAi(aiBody).catch((e: Error) => ((aiError = e.message), null));
+        if (read) fromSheet = await toSheet(raw, read);
+      }
+      if (!fromSheet) {
+        setMsg({ ok: false, text: `File sudah masuk Google Sheet "Raw Promo" (isi asli di kolom T). ${aiError ? `AI tidak bisa membaca sekarang (${aiError}). ` : ""}Isi promo di kolom A–P (S&K di kolom R) sheet itu, lalu klik "Ambil dari Google Sheet".` });
         return;
       }
-      // AI busy / out of quota: wait and try again by itself (2×) instead of failing at once
-      for (let attempt = 0; ; attempt++) {
-        const r = await postJson("/api/bank-promo/extract", body);
-        const j = await r.json().catch(() => ({}));
-        if (r.ok) {
-          cacheSet(k, j.letter as Draft);
-          setDraft(j.letter as Draft);
-          break;
-        }
-        const err = String(j.error ?? `Gagal (HTTP ${r.status})`);
-        if (attempt >= 2 || !(BUSY.test(err) || r.status >= 500)) throw new Error(err);
-        for (let s = 30 * (attempt + 1); s > 0; s--) {
-          setWait(`AI sedang penuh, coba lagi otomatis dalam ${s} detik… (${attempt + 1}/2)`);
-          await sleep(1000);
-        }
-        setWait("");
-      }
+      setWait("Menyimpan ke dashboard…");
+      const done = await save({ ...fromSheet, category: read?.category ?? fromSheet.category, brand: read?.brand || fromSheet.brand });
+      if (done) setMsg({ ok: true, text: `${done}. Isi file juga tersimpan di Google Sheet "Raw Promo"; kalau ada yang salah, perbaiki di sheet lalu klik "Ambil dari Google Sheet".` });
     } catch (e) {
-      const m = (e as Error).message;
-      setMsg({ ok: false, text: BUSY.test(m) ? `${m}. AI gratis sedang penuh / kuota habis. Cara tanpa AI: download Format Promo Dashboard, isi (atau minta Claude mengisikan dari program letter), lalu upload file itu.` : m });
+      setMsg({ ok: false, text: (e as Error).message });
     } finally {
       setWait("");
       setBusy("");
     }
   };
 
-  const save = async () => {
-    if (!draft) return;
-    const same = existing.find((e) => e.id === draft.id);
-    if (same && !confirm(`Program "${same.title}" sudah ada dan akan DIGANTI dengan file ini.\nVersi lama tetap disimpan sebagai cadangan dan bisa dipulihkan.\n\nLanjutkan?`)) return;
-    setBusy("save");
+  /** Read what is in "Raw Promo" now (after editing it in Google Sheets) and show it for saving. */
+  const fromSheet = async () => {
+    setDraft(null);
     setMsg(null);
+    setBusy("read");
     try {
-      const r = await postJson("/api/bank-promo", { letter: draft });
+      const r = await fetch("/api/bank-promo/raw", { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
-      setMsg({ ok: true, text: j.message ?? "Tersimpan" });
-      setDraft(null);
-      if (input.current) input.current.value = "";
-      router.refresh();
+      if (!j.letter) throw new Error('Kolom A–P di sheet "Raw Promo" masih kosong');
+      setDraft(j.letter as Draft);
+      setMsg({ ok: true, text: `Dibaca dari Google Sheet "Raw Promo" (${j.source || "tanpa nama file"}). Cek lalu klik Simpan.` });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -151,16 +200,16 @@ export function BankPromoForm({ existing = [] }: { existing?: Array<{ id: string
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500">
-        <b>Paling cepat & tanpa kuota:</b> isi <button type="button" className="font-semibold text-blue-600 underline" onClick={() => void downloadTemplate(null)}>Format Promo Dashboard (Excel)</button> lalu upload; dibaca langsung tanpa AI.
-        Bisa juga upload <b>program letter</b> apa saja (PDF, foto, atau Excel): promo bank umum, atau promo khusus brand Android / Apple. AI membaca isinya dan memilih
-        masuk ke Promo Bank, Promo Android, atau Promo Apple (bisa diganti sebelum disimpan). Upload ulang file dengan nama yang sama akan menimpa versi lama.
-      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-500">
+        <li>Upload program letter apa saja (Excel, PDF, foto). Isinya otomatis disalin ke Google Sheet <b>&quot;Raw Promo&quot;</b> (isi lama dihapus dulu).</li>
+        <li>Promo diubah ke template di sheet itu (kolom A–P, S&amp;K kolom R), lalu otomatis disimpan ke dashboard dan masuk ke Promo Bank / Android / Apple.</li>
+        <li>Kalau AI sedang penuh atau ada yang salah: perbaiki / isi kolom A–P di sheet, lalu klik <b>Ambil dari Google Sheet</b>. Excel dengan <button type="button" className="font-semibold text-blue-600 underline" onClick={() => void downloadTemplate(null)}>Format Promo Dashboard</button> selalu dibaca tanpa AI.</li>
+      </ol>
       <label className="relative flex min-h-[84px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 dark:border-slate-700">
         <input ref={input} type="file" accept=".pdf,.xlsx,.xls,image/jpeg,image/png,application/pdf" disabled={!!busy} className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800">{busy === "read" ? <Loader2 className="size-6 animate-spin" /> : <FileText className="size-6" />}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-bold text-slate-950">{wait || (busy === "read" ? "Membaca file… (Format Promo Dashboard: instan · AI: ± 30–60 detik)" : "Pilih file program letter")}</span>
+          <span className="block font-bold text-slate-950">{wait || (busy === "read" ? "Membaca file…" : busy === "save" ? "Menyimpan…" : "Pilih file program letter")}</span>
           <span className="block text-sm text-slate-500">PDF / JPG / PNG / XLSX, maks. 3 MB. Paling cepat: Excel dengan Format Promo Dashboard.</span>
         </span>
       </label>
@@ -200,11 +249,15 @@ export function BankPromoForm({ existing = [] }: { existing?: Array<{ id: string
         </div>
       )}
       {msg && <div className={`alert ${msg.ok ? "ok" : "warn"} small`}>{msg.text}</div>}
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" className="sd-btn" onClick={() => void fromSheet()} disabled={!!busy}>Ambil dari Google Sheet</button>
+        {sheetUrl && <a href={sheetUrl} target="_blank" rel="noreferrer" className="font-semibold text-blue-600">Buka sheet &quot;Raw Promo&quot; ↗</a>}
+      </div>
       {draft && existing.some((e) => e.id === draft.id) && (
         <div className="alert warn small">Program dengan nama ini sudah ada. Menyimpan akan mengganti versi lama (versi lama masuk cadangan dan bisa dipulihkan). Kalau ini program lain, ubah nama Program di file.</div>
       )}
       {draft && draft.items.length > 0 && (
-        <button type="button" className="sd-btn primary w-full justify-center !py-3 !text-base" onClick={() => void save()} disabled={!!busy}>
+        <button type="button" className="sd-btn primary w-full justify-center !py-3 !text-base" onClick={() => void save().then((m) => m && setMsg({ ok: true, text: m }))} disabled={!!busy}>
           {busy === "save" ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />} Simpan Promo
         </button>
       )}
