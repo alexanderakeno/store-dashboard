@@ -5,7 +5,7 @@ import { monthEnd, prevMonth, todayIn, addDays } from "@/lib/domain/period";
 import { parseControlSheet } from "@/lib/parsers/controlSheet";
 import { parseTargetStore } from "@/lib/parsers/targetStore";
 import type { MonthKey, TrafficEntry } from "@/types/domain";
-import type { AppRecord, AppUser, AuditEntry, DataSource, HistoryInput, HistorySummary, MonthEntry, MonthRaw, RecordKind, SourceCheck } from "../types";
+import type { AppRecord, AppUser, AuditEntry, DataSource, HistoryInput, HistorySummary, MonthEntry, MonthRaw, RawPromo, RecordKind, SourceCheck } from "../types";
 import type { MerchLine } from "@/types/domain";
 import { parseAccFocus, parseDashTarget, parsePromo, parseTracker } from "@/lib/parsers/extras";
 import { generateExtras, generateMonth } from "./generate";
@@ -45,6 +45,7 @@ interface Store {
   dra?: DraSnapshot | null;
   pwpPromo?: PwpPromo | null;
   bankPromo?: BankPromoLetter[];
+  rawPromo?: RawPromo;
 }
 
 const g = globalThis as unknown as { __fixtureStore?: Store };
@@ -176,6 +177,14 @@ export class FixtureSource implements DataSource {
 
   async saveBankPromo(letters: BankPromoLetter[]) {
     store().bankPromo = letters;
+  }
+
+  async getRawPromo(): Promise<RawPromo> {
+    return store().rawPromo ?? { source: "", template: [], terms: [], raw: [] };
+  }
+
+  async saveRawPromo(input: RawPromo) {
+    store().rawPromo = input;
   }
 
   async listStokan() {
