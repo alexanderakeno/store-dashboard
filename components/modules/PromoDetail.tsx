@@ -23,7 +23,7 @@ function Until({ it, today }: { it: BankPromoItem; today: ISODate }) {
 }
 
 /** A code the cashier types: tap to copy. */
-function Code({ code }: { code: string }) {
+export function Code({ code }: { code: string }) {
   const [ok, setOk] = useState(false);
   return (
     <button

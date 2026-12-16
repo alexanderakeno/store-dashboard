@@ -7,6 +7,8 @@ import { LOW_DAYS, SLOW_DAYS, unpackSohRows, type PackedSohRow, type SohRow } fr
 import type { SkuPrices } from "@/lib/domain/skuPrice";
 import type { AccPriceCell, AccPriceMap } from "@/lib/domain/accPrice";
 import { PromoBox, PwpBox } from "./PriceBoard";
+import { SohLetterPromo } from "./SohLetterPromo";
+import { sohLetterPromo, type ShownLetter } from "@/lib/domain/sohLetterPromo";
 import { BARCODE_POPOVER, BarcodeIcon, BarcodePopup } from "./BarcodePopup";
 import { DEVICE_TYPES, SAMSUNG_SERIES, deviceType, isSamsung, samsungSeries, splitsByType, type DeviceType } from "@/lib/domain/sohGroups";
 
@@ -29,7 +31,7 @@ function AccPrice({ a, small = false }: { a: AccPriceCell; small?: boolean }) {
 }
 
 /** Price popup of one SKU: its price-list model with every storage; the SKU's own variant is preselected. */
-function SkuPricePopup({ prices, row, onClose, today, priceLink = true }: { prices: SkuPrices; row: SohRow | null; onClose: () => void; today: string; priceLink?: boolean }) {
+function SkuPricePopup({ prices, row, onClose, today, priceLink = true, letters = [] }: { prices: SkuPrices; row: SohRow | null; onClose: () => void; today: string; priceLink?: boolean; letters?: ShownLetter[] }) {
   const hit = row ? prices.byArticle[row.article.toUpperCase()] : undefined;
   const m = hit ? prices.models[hit[0]] : undefined;
   const [pick, setPick] = useState<{ article: string; vi: number } | null>(null);
@@ -70,7 +72,7 @@ function SkuPricePopup({ prices, row, onClose, today, priceLink = true }: { pric
                   >
                     {x.label}
                     {i === hit![1] && <span className={`ml-1 text-[10px] ${i === vi ? "text-blue-100" : "text-blue-600"}`}>• SKU ini</span>}
-                    <span className={`block text-[11px] font-semibold ${i === vi ? "text-blue-100" : "text-slate-500"}`}>{rp(x.promo)}{isEol(x.status) ? " · EOL" : ""}{(x.samsung?.items.some((p) => p.state === "aktif") || x.samsung?.etp.some((p) => p.state === "aktif")) && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-emerald-50 text-emerald-700"}`}>PROMO</span>}{x.pwp?.some((p) => p.state === "aktif") && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-violet-50 text-violet-700"}`}>PWP</span>}</span>
+                    <span className={`block text-[11px] font-semibold ${i === vi ? "text-blue-100" : "text-slate-500"}`}>{rp(x.promo)}{isEol(x.status) ? " · EOL" : ""}{(x.samsung?.items.some((p) => p.state === "aktif") || x.samsung?.etp.some((p) => p.state === "aktif")) && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-emerald-50 text-emerald-700"}`}>PROMO</span>}{x.pwp?.some((p) => p.state === "aktif") && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-violet-50 text-violet-700"}`}>PWP</span>}{letters.length > 0 && sohLetterPromo(letters, { apple: m.kind === "apple", brand: m.brand, model: m.model }, x.promo).brand.length > 0 && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-orange-50 text-orange-700"}`}>PROMO {m.brand.toUpperCase()}</span>}</span>
                   </button>
                 ))}
               </div>
@@ -101,6 +103,7 @@ function SkuPricePopup({ prices, row, onClose, today, priceLink = true }: { pric
           </div>
           {v.samsung && <PromoBox vp={v.samsung} price={v.promo} today={today} model={m.model} />}
           {v.pwp?.length ? <PwpBox list={v.pwp} price={v.promo} model={m.model} /> : null}
+          <SohLetterPromo letters={letters} apple={m.kind === "apple"} brand={m.brand} model={m.model} price={v.promo} />
 
           {priceLink && (
           <Link
@@ -138,7 +141,7 @@ function syncUrl(patch: Record<string, string | null>) {
 /** Rows rendered before "Tampilkan semua". */
 const ROW_LIMIT = 150;
 
-export function SohView({ categories, packed, prices, accPrices, today = "", initialCat, initialSearch, initialType = "", initialSeries = "", priceLink = true }: { categories: string[]; packed: PackedSohRow[]; prices?: SkuPrices; accPrices?: AccPriceMap; today?: string; initialCat: string; initialSearch: string; initialType?: string; initialSeries?: string; priceLink?: boolean }) {
+export function SohView({ categories, packed, prices, accPrices, today = "", initialCat, initialSearch, initialType = "", initialSeries = "", priceLink = true, letters = [] }: { categories: string[]; packed: PackedSohRow[]; prices?: SkuPrices; accPrices?: AccPriceMap; today?: string; initialCat: string; initialSearch: string; initialType?: string; initialSeries?: string; priceLink?: boolean; letters?: ShownLetter[] }) {
   // rows arrive as compact tuples (≈ half the page payload of objects)
   const rows = useMemo(() => unpackSohRows(packed, categories), [packed, categories]);
   const [open, setOpen] = useState<SohRow | null>(null);
@@ -339,7 +342,7 @@ export function SohView({ categories, packed, prices, accPrices, today = "", ini
         )}
         {prices && prices.models.length > 0 && <p className="mt-2 text-xs text-slate-500">Ketuk SKU yang ada harganya untuk melihat price list-nya (semua pilihan storage).</p>}
       </Panel>
-      {prices && <SkuPricePopup prices={prices} row={open} today={today} onClose={() => setOpen(null)} priceLink={priceLink} />}
+      {prices && <SkuPricePopup prices={prices} row={open} today={today} letters={letters} onClose={() => setOpen(null)} priceLink={priceLink} />}
       <BarcodePopup list={bc?.list ?? []} index={bc?.i ?? 0} onIndex={(i) => setBc((x) => (x ? { ...x, i } : x))} onClose={() => setBc(null)} />
     </>
   );
