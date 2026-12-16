@@ -5,7 +5,8 @@ import { normalizeText, parseDate, parseNumber } from "@/lib/domain/normalize";
 import { parseControlSheet, type Grid } from "@/lib/parsers/controlSheet";
 import { parseTargetStore } from "@/lib/parsers/targetStore";
 import type { MonthKey, TrafficEntry } from "@/types/domain";
-import type { AppRecord, AppUser, AuditEntry, DataSource, HistoryInput, HistorySummary, MonthEntry, MonthRaw, RecordKind, SourceCheck } from "../types";
+import type { AppRecord, AppUser, AuditEntry, DataSource, HistoryInput, HistorySummary, MonthEntry, MonthRaw, RawPromo, RecordKind, SourceCheck } from "../types";
+import { TEMPLATE_HEADER } from "@/lib/parsers/promoTemplate";
 import type { MerchLine } from "@/types/domain";
 import { parseAccFocus, parseDashTarget, parsePicAcc, parsePromo, parseStaffNotes, parseTracker, parseTrackerSummary, parseTrafficTab } from "@/lib/parsers/extras";
 import type { MonthExtras } from "@/types/extras";
@@ -59,6 +60,9 @@ type TabKey = keyof typeof MASTER_TABS;
 const REWRITE_BLOCK = 5000;
 
 const bool = (v: unknown) => v === true || /^(true|ya|yes|1)$/i.test(normalizeText(v));
+
+export const RAW_PROMO_TAB = "Raw Promo";
+const rawPromoHeader = (source: string) => [...TEMPLATE_HEADER, "", "Syarat & Ketentuan", "", `RAW: ${source || "(isi file asli muncul di sini)"}`];
 
 function toObjects(grid: Grid): Array<Record<string, unknown>> {
   const [head, ...rows] = grid;
@@ -579,6 +583,49 @@ export class SheetsSource implements DataSource {
 
   async saveBankPromo(letters: BankPromoLetter[]): Promise<void> {
     await this.rewrite("bankPromo", letters.map((l) => [l.id, l.raw ?? JSON.stringify({ ...l, updatedAt: undefined, updatedBy: undefined, source: undefined }), l.source, l.updatedAt, l.updatedBy]));
+  }
+
+  /**
+   * Tab "Raw Promo" (master sheet): A–P = promo in the template layout (editable), R = S&K,
+   * T onwards = raw cells of the last uploaded file. Every upload clears the tab first.
+   */
+  private async rawPromoTab(): Promise<void> {
+    const meta = await getSpreadsheetMeta(this.master);
+    if (!meta.sheets.includes(RAW_PROMO_TAB)) {
+      await addTab(this.master, RAW_PROMO_TAB, rawPromoHeader("")).catch((e: unknown) => {
+        if (!/already exists/i.test((e as Error).message)) throw e;
+      });
+    }
+  }
+
+  async getRawPromo(): Promise<RawPromo> {
+    let grid: unknown[][];
+    try {
+      grid = await readTab(this.master, RAW_PROMO_TAB, "A1:AS");
+    } catch (e) {
+      if (e instanceof SheetsError && e.status === 400) return { source: "", template: [], terms: [], raw: [] };
+      throw e;
+    }
+    const source = normalizeText(grid[0]?.[19]).replace(/^RAW:\s*/i, "");
+    const body = grid.slice(1);
+    return {
+      source,
+      template: body.map((r) => (r ?? []).slice(0, 16)).filter((r) => r.some((c) => normalizeText(c) !== "")),
+      terms: body.map((r) => normalizeText(r?.[17])).filter(Boolean),
+      raw: body.map((r) => (r ?? []).slice(19)).filter((r) => r.some((c) => normalizeText(c) !== "")),
+    };
+  }
+
+  async saveRawPromo(input: RawPromo): Promise<void> {
+    await this.rawPromoTab();
+    await clearRange(this.master, RAW_PROMO_TAB, "A1:AZ");
+    await writeRange(this.master, RAW_PROMO_TAB, "A1", [rawPromoHeader(input.source)]);
+    const cell = (v: unknown) => (v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === "number" || typeof v === "boolean" ? v : String(v).slice(0, 2000));
+    if (input.template.length) await writeRange(this.master, RAW_PROMO_TAB, "A2", input.template.slice(0, 2000).map((r) => Array.from({ length: 16 }, (_, i) => cell(r[i]))));
+    if (input.terms.length) await writeRange(this.master, RAW_PROMO_TAB, "R2", input.terms.slice(0, 200).map((t) => [cell(t)]));
+    const raw = input.raw.slice(0, 3000).map((r) => r.slice(0, 26).map(cell));
+    const width = Math.max(1, ...raw.map((r) => r.length));
+    if (raw.length) await writeRange(this.master, RAW_PROMO_TAB, "T2", raw.map((r) => [...r, ...Array(width - r.length).fill("")]));
   }
 
   async audit(entry: Omit<AuditEntry, "ts">): Promise<void> {
