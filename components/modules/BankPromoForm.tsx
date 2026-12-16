@@ -59,7 +59,7 @@ function toBase64(f: File): Promise<string> {
  * Import a bank / BNPL program letter (PDF, image or Excel): the AI reads it into promo lines,
  * the admin checks the result, then saves. Several letters can be stored at once.
  */
-export function BankPromoForm() {
+export function BankPromoForm({ existing = [] }: { existing?: Array<{ id: string; title: string }> }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -128,6 +128,8 @@ export function BankPromoForm() {
 
   const save = async () => {
     if (!draft) return;
+    const same = existing.find((e) => e.id === draft.id);
+    if (same && !confirm(`Program "${same.title}" sudah ada dan akan DIGANTI dengan file ini.\nVersi lama tetap disimpan sebagai cadangan dan bisa dipulihkan.\n\nLanjutkan?`)) return;
     setBusy("save");
     setMsg(null);
     try {
@@ -198,6 +200,9 @@ export function BankPromoForm() {
         </div>
       )}
       {msg && <div className={`alert ${msg.ok ? "ok" : "warn"} small`}>{msg.text}</div>}
+      {draft && existing.some((e) => e.id === draft.id) && (
+        <div className="alert warn small">Program dengan nama ini sudah ada. Menyimpan akan mengganti versi lama (versi lama masuk cadangan dan bisa dipulihkan). Kalau ini program lain, ubah nama Program di file.</div>
+      )}
       {draft && draft.items.length > 0 && (
         <button type="button" className="sd-btn primary w-full justify-center !py-3 !text-base" onClick={() => void save()} disabled={!!busy}>
           {busy === "save" ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />} Simpan Promo
@@ -212,7 +217,7 @@ export function DeleteLetter({ id, title }: { id: string; title: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const del = async () => {
-    if (!confirm(`Hapus promo "${title}"?`)) return;
+    if (!confirm(`Hapus promo "${title}"?\nPromo hilang dari halaman, tapi tetap disimpan sebagai cadangan dan bisa dipulihkan.`)) return;
     setBusy(true);
     try {
       const r = await fetch(`/api/bank-promo?id=${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -237,6 +242,31 @@ export function LetterExcel({ letter }: { letter: Pick<BankPromoLetter, "title" 
   return (
     <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600" onClick={() => void downloadTemplate(letter)}>
       <Download className="size-3.5" /> Excel
+    </button>
+  );
+}
+
+/** Admin button: put a deleted / replaced letter back. */
+export function RestoreLetter({ id, title }: { id: string; title: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!confirm(`Pulihkan promo "${title}"? Kalau ada program aktif dengan nama yang sama, program itu yang masuk cadangan.`)) return;
+    setBusy(true);
+    try {
+      const r = await postJson("/api/bank-promo", { restore: id });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
+      router.refresh();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="text-xs font-semibold text-emerald-700" onClick={() => void go()} disabled={busy}>
+      {busy ? "Memulihkan…" : "Pulihkan"}
     </button>
   );
 }
