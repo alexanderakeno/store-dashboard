@@ -1,8 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileText, Loader2, Upload } from "lucide-react";
-import { itemHeadline } from "@/lib/domain/bankPromo";
+import { CheckCircle2, Download, FileText, Loader2, Upload } from "lucide-react";
+import { cleanLetter, itemHeadline } from "@/lib/domain/bankPromo";
+import { isTemplate, letterToTemplate, parseTemplate, TEMPLATE_SHEET, TERMS_SHEET, type Grids } from "@/lib/parsers/promoTemplate";
 import type { BankPromoLetter, PromoCategory } from "@/types/bankPromo";
 import { loadSheetJS } from "./ImportRawForm";
 import { postJson } from "./postJson";
@@ -11,6 +12,39 @@ type Draft = Omit<BankPromoLetter, "updatedAt" | "updatedBy">;
 
 const MAX_FILE = 3_000_000;
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
+
+type XlsxWrite = { utils: { aoa_to_sheet: (r: unknown[][]) => unknown; book_new: () => unknown; book_append_sheet: (b: unknown, s: unknown, n: string) => void }; writeFile: (b: unknown, n: string) => void };
+
+/** Save a letter (or the empty example) as a "Format Promo Dashboard" Excel file. */
+export async function downloadTemplate(l: Pick<BankPromoLetter, "title" | "category" | "brand" | "terms" | "items"> | null) {
+  const X = (await loadSheetJS()) as unknown as XlsxWrite;
+  const t = letterToTemplate(l ?? {
+    title: "Nama Program", category: "bank", brand: "", terms: ["Tulis satu syarat per baris."],
+    items: [
+      { id: "", kind: "bank", provider: "BCA", name: "Direct Discount", scheme: "Potong di depan · MOP Cashback Bank", tenor: "3, 6 & 12 bln", tiers: [{ min: 3000000, max: 4999999, value: 200000 }, { min: 5000000, max: null, value: 300000 }], minTrx: null, products: "Semua produk", codes: ["KODEREMARKS"], ranges: [{ from: "2026-12-01", to: "2026-12-31" }], notes: [] },
+      { id: "", kind: "bnpl", provider: "Kredivo", name: "True Zero", scheme: "Bunga 0%, tanpa DP, tanpa admin", tenor: "12 bln", tiers: [], minTrx: 5000000, products: "Apple only", codes: [], ranges: [{ from: "2026-12-01", to: "2026-12-31" }], notes: [] },
+    ],
+  });
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(t.rows), TEMPLATE_SHEET);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(t.terms), TERMS_SHEET);
+  X.writeFile(wb, l ? `Promo - ${l.title}.xlsx` : "Format Promo Dashboard.xlsx");
+}
+
+/** AI results kept per file content, so a retry / re-upload of the same file costs no quota. */
+const CACHE = "sd-bankletter:";
+async function hashOf(s: string): Promise<string> {
+  try {
+    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return `${s.length}-${s.slice(0, 40)}`;
+  }
+}
+const cacheGet = (k: string): Draft | null => { try { const v = localStorage.getItem(CACHE + k); return v ? (JSON.parse(v) as Draft) : null; } catch { return null; } };
+const cacheSet = (k: string, d: Draft) => { try { localStorage.setItem(CACHE + k, JSON.stringify(d)); } catch { /* storage full / blocked */ } };
+const BUSY = /kuota|sibuk|busy|429|503|timeout|terpotong|tidak mengembalikan|HTTP 5/i;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function toBase64(f: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -30,6 +64,7 @@ export function BankPromoForm() {
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<"" | "read" | "save">("");
+  const [wait, setWait] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const pick = async (f: File | undefined) => {
@@ -43,22 +78,50 @@ export function BankPromoForm() {
       if (/\.xlsx?$/i.test(f.name)) {
         const XLSX = await loadSheetJS();
         const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array" });
-        const text = wb.SheetNames.map((name) => {
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true }) as unknown[][];
-          return `### ${name}\n${rows.map((r) => r.map((c) => String(c ?? "").trim()).join(" | ").replace(/( \| )+$/, "")).filter((l) => l.replace(/[| ]/g, "")).join("\n")}`;
-        }).join("\n\n");
+        const grids: Grids = Object.fromEntries(wb.SheetNames.map((name) => [name, XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true }) as unknown[][]]));
+        // our own Excel layout: read right here, no AI, no quota, instant
+        if (isTemplate(grids)) {
+          const d = cleanLetter(parseTemplate(grids, f.name), f.name);
+          if (!d.items.length) throw new Error("Sheet Promo kosong: isi minimal satu baris bank / BNPL");
+          setDraft(d);
+          setMsg({ ok: true, text: "Dibaca langsung dari Format Promo Dashboard (tanpa AI)." });
+          return;
+        }
+        const text = wb.SheetNames.map((name) => `### ${name}\n${grids[name].map((r) => r.map((c) => String(c ?? "").trim()).join(" | ").replace(/( \| )+$/, "")).filter((l) => l.replace(/[| ]/g, "")).join("\n")}`).join("\n\n");
         body = { name: f.name, text: text.slice(0, 190_000) };
       } else {
         const mime = f.type === "application/pdf" || /\.pdf$/i.test(f.name) ? "application/pdf" : f.type;
         body = { name: f.name, mime, data: await toBase64(f) };
       }
-      const r = await postJson("/api/bank-promo/extract", body);
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
-      setDraft(j.letter as Draft);
+      const k = await hashOf(body.text ?? body.data ?? "");
+      const hit = cacheGet(k);
+      if (hit) {
+        setDraft({ ...hit, source: f.name });
+        setMsg({ ok: true, text: "File ini sudah pernah dibaca, hasilnya dipakai lagi (tanpa AI)." });
+        return;
+      }
+      // AI busy / out of quota: wait and try again by itself (2×) instead of failing at once
+      for (let attempt = 0; ; attempt++) {
+        const r = await postJson("/api/bank-promo/extract", body);
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) {
+          cacheSet(k, j.letter as Draft);
+          setDraft(j.letter as Draft);
+          break;
+        }
+        const err = String(j.error ?? `Gagal (HTTP ${r.status})`);
+        if (attempt >= 2 || !(BUSY.test(err) || r.status >= 500)) throw new Error(err);
+        for (let s = 30 * (attempt + 1); s > 0; s--) {
+          setWait(`AI sedang penuh, coba lagi otomatis dalam ${s} detik… (${attempt + 1}/2)`);
+          await sleep(1000);
+        }
+        setWait("");
+      }
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      const m = (e as Error).message;
+      setMsg({ ok: false, text: BUSY.test(m) ? `${m}. AI gratis sedang penuh / kuota habis. Cara tanpa AI: download Format Promo Dashboard, isi (atau minta Claude mengisikan dari program letter), lalu upload file itu.` : m });
     } finally {
+      setWait("");
       setBusy("");
     }
   };
@@ -87,15 +150,16 @@ export function BankPromoForm() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-500">
-        Upload <b>program letter</b> apa saja (PDF, foto, atau Excel): promo bank umum, atau promo khusus brand Android / Apple. AI membaca isinya dan memilih
+        <b>Paling cepat & tanpa kuota:</b> isi <button type="button" className="font-semibold text-blue-600 underline" onClick={() => void downloadTemplate(null)}>Format Promo Dashboard (Excel)</button> lalu upload; dibaca langsung tanpa AI.
+        Bisa juga upload <b>program letter</b> apa saja (PDF, foto, atau Excel): promo bank umum, atau promo khusus brand Android / Apple. AI membaca isinya dan memilih
         masuk ke Promo Bank, Promo Android, atau Promo Apple (bisa diganti sebelum disimpan). Upload ulang file dengan nama yang sama akan menimpa versi lama.
       </p>
       <label className="relative flex min-h-[84px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 dark:border-slate-700">
         <input ref={input} type="file" accept=".pdf,.xlsx,.xls,image/jpeg,image/png,application/pdf" disabled={!!busy} className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800">{busy === "read" ? <Loader2 className="size-6 animate-spin" /> : <FileText className="size-6" />}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-bold text-slate-950">{busy === "read" ? "AI sedang membaca file… (± 30–60 detik)" : "Pilih file program letter"}</span>
-          <span className="block text-sm text-slate-500">PDF / JPG / PNG / XLSX, maks. 3 MB.</span>
+          <span className="block font-bold text-slate-950">{wait || (busy === "read" ? "Membaca file… (Format Promo Dashboard: instan · AI: ± 30–60 detik)" : "Pilih file program letter")}</span>
+          <span className="block text-sm text-slate-500">PDF / JPG / PNG / XLSX, maks. 3 MB. Paling cepat: Excel dengan Format Promo Dashboard.</span>
         </span>
       </label>
 
@@ -164,6 +228,15 @@ export function DeleteLetter({ id, title }: { id: string; title: string }) {
   return (
     <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => void del()} disabled={busy}>
       {busy ? "Menghapus…" : "Hapus"}
+    </button>
+  );
+}
+
+/** Admin button: download a stored letter as Format Promo Dashboard (edit it, upload again = no AI). */
+export function LetterExcel({ letter }: { letter: Pick<BankPromoLetter, "title" | "category" | "brand" | "terms" | "items"> }) {
+  return (
+    <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600" onClick={() => void downloadTemplate(letter)}>
+      <Download className="size-3.5" /> Excel
     </button>
   );
 }

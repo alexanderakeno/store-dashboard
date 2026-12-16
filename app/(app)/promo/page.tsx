@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmptyBlock, PageIntro, Panel } from "@/components/kit";
 import { RetryButton } from "@/components/kit/RetryButton";
-import { BankPromoForm, DeleteLetter } from "@/components/modules/BankPromoForm";
+import { BankPromoForm, DeleteLetter, LetterExcel } from "@/components/modules/BankPromoForm";
 import { PromoHub, type HubLetter, type HubLink } from "@/components/modules/PromoHub";
 import { appConfig } from "@/config/app";
 import { requireSession } from "@/lib/auth/session";
@@ -76,7 +76,7 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
                     {!shown.has(l.id) ? <span className="text-slate-400"> (sudah berakhir)</span> : null}
                     <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo{l.ranges[0] ? ` · ${dateShort(l.ranges[0].from)} – ${dateShort(l.ranges[l.ranges.length - 1].to)}` : ""}{l.updatedAt ? ` · diimport ${timeAgo(Date.parse(l.updatedAt))}` : ""}</span>
                   </span>
-                  <DeleteLetter id={l.id} title={l.title} />
+                  <span className="flex shrink-0 items-center gap-3"><LetterExcel letter={{ title: l.title, category: letterCategory(l), brand: l.brand ?? "", terms: l.terms, items: l.items }} /><DeleteLetter id={l.id} title={l.title} /></span>
                 </li>
               ))}
             </ul>
