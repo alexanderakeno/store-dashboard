@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, CreditCard, Laptop, Package, Smartphone, X, Zap, type LucideIcon } from "lucide-react";
 import { PromoDetail } from "./PromoDetail";
 import { dateShort } from "@/lib/format";
 import type { ISODate } from "@/types/domain";
@@ -43,17 +43,30 @@ const pill = "inline-flex items-center gap-1.5 rounded-full border border-slate-
 function Bubble({ label, sub, onClick }: { label: string; sub?: string; onClick: () => void }) {
   return <button type="button" onClick={onClick} aria-haspopup="dialog" className={pill}>{label}{sub && <span className="text-xs font-semibold text-slate-400">{sub}</span>}</button>;
 }
-const BigBubble = ({ label, sub, onClick, href }: { label: string; sub: string; onClick?: () => void; href?: string }) => {
+type Tone = { icon: LucideIcon; tint: string };
+const TONE: Record<string, Tone> = {
+  bank: { icon: CreditCard, tint: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300" },
+  android: { icon: Smartphone, tint: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  apple: { icon: Laptop, tint: "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200" },
+  "/promo-pwp": { icon: Package, tint: "bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300" },
+  "/promo-booster": { icon: Zap, tint: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" },
+  "/promo-po": { icon: CalendarClock, tint: "bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300" },
+};
+
+/** One tile of the Promo menu: same size everywhere, icon + name + one line of detail. */
+const BigBubble = ({ label, sub, tone, onClick, href }: { label: string; sub: string; tone?: Tone; onClick?: () => void; href?: string }) => {
+  const Icon = tone?.icon ?? Package;
   const inner = (
     <>
-      <span>
-        <span className="block text-base font-black text-slate-950">{label}</span>
-        <span className="block text-xs font-semibold text-slate-500">{sub}</span>
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone?.tint ?? "bg-slate-100 text-slate-600"}`}><Icon className="size-5" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm leading-tight font-black text-slate-950 sm:truncate sm:text-[15px]">{label}</span>
+        <span className="mt-0.5 block text-xs leading-tight font-semibold text-slate-500 sm:truncate">{sub}</span>
       </span>
-      <ChevronRight className="size-5 shrink-0 text-slate-400" />
+      <ChevronRight className="hidden size-5 shrink-0 text-slate-400 sm:block" />
     </>
   );
-  const cls = "sd-panel inline-flex items-center gap-3 rounded-full !px-5 !py-3 text-left transition hover:-translate-y-0.5 hover:ring-2 hover:ring-blue-500/40";
+  const cls = "sd-panel flex h-full w-full flex-col items-start gap-2.5 !rounded-2xl !p-3.5 text-left sm:min-h-[76px] sm:flex-row sm:items-center sm:gap-3 transition hover:-translate-y-0.5 hover:ring-2 hover:ring-blue-500/40";
   return href ? <Link href={href} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} aria-haspopup="dialog" className={cls}>{inner}</button>;
 };
 
@@ -74,11 +87,11 @@ export function PromoHub({ letters, links, today, initial }: { letters: HubLette
 
   return (
     <>
-      <div className="flex flex-wrap gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {(["bank", "android", "apple"] as PromoCategory[]).map((c) => (
-          <BigBubble key={c} label={CAT_LABEL[c]} sub={count(c) ? `${count(c)} program` : "Belum ada promo"} onClick={() => setCat(c)} />
+          <BigBubble key={c} label={CAT_LABEL[c]} sub={count(c) ? `${count(c)} program berjalan` : "Belum ada promo"} tone={TONE[c]} onClick={() => setCat(c)} />
         ))}
-        {links.filter((x) => !x.category).map((x) => <BigBubble key={x.href} label={x.label} sub={x.sub ?? ""} href={x.href} />)}
+        {links.filter((x) => !x.category).map((x) => <BigBubble key={x.href} label={x.label} sub={x.sub ?? ""} tone={TONE[x.href]} href={x.href} />)}
       </div>
 
       {cat && !letter && (

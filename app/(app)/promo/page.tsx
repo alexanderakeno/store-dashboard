@@ -52,9 +52,9 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
     .filter((l) => l.items.length);
   const links: HubLink[] = [
     ...(samsung ? [{ href: "/promo-samsung", label: "Promo Samsung", sub: `${running} program berjalan`, category: "android" as const }] : []),
-    { href: "/promo-pwp", label: "Promo PWP", sub: "Paket pembelian aksesoris" },
-    { href: "/promo-booster", label: "Promo Booster", sub: "Tambahan di atas promo dasar" },
-    { href: "/promo-po", label: "Promo PO", sub: "Pre-order produk baru" },
+    { href: "/promo-pwp", label: "Promo PWP", sub: "Paket aksesoris" },
+    { href: "/promo-booster", label: "Promo Booster", sub: "Tambahan promo" },
+    { href: "/promo-po", label: "Promo PO", sub: "Pre-order" },
   ];
   const c = String(q.c ?? "");
   const initial = c === "bank" || c === "android" || c === "apple" ? c : null;
