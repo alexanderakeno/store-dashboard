@@ -1,14 +1,14 @@
 "use client";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { itemState, rangeEnd, rangeStart, short } from "@/lib/domain/bankPromo";
+import { itemState, rangeEnd, rangeStart } from "@/lib/domain/bankPromo";
 import { daysLeft } from "@/lib/domain/pwpPromo";
 import { dateShort, rp } from "@/lib/format";
 import type { ISODate } from "@/types/domain";
 import type { BankPromoItem } from "@/types/bankPromo";
 
-const rpShort = (n: number) => `Rp${short(n).replace("jt", " jt").replace("rb", " rb")}`;
-const range = (min: number, max: number | null) => (max == null ? `≥ ${rpShort(min)}` : `${rpShort(min)} – ${rpShort(max + 1)}`);
+/** Exact Rupiah everywhere (no rounding): the cashier must see the real numbers of the program letter. */
+const range = (min: number, max: number | null) => (max == null ? `≥ ${rp(min)}` : `${rp(min)} – ${rp(max)}`);
 
 /** "s/d 3 Jan · 18 hari lagi" (red when ≤ 3 days), or "Mulai 9 Des". */
 function Until({ it, today }: { it: BankPromoItem; today: ISODate }) {
@@ -56,7 +56,7 @@ function PromoCard({ it, today }: { it: BankPromoItem; today: ISODate }) {
         <h4 className="text-base font-black text-slate-950">{it.name || it.provider}</h4>
         <Until it={it} today={today} />
       </div>
-      {top > 0 && <p className="mt-0.5 text-sm text-slate-500">Potongan sampai <b className="text-emerald-700 dark:text-emerald-400">{rpShort(top)}</b></p>}
+      {top > 0 && <p className="mt-0.5 text-sm text-slate-500">Potongan sampai <b className="text-emerald-700 dark:text-emerald-400">{rp(top)}</b></p>}
 
       {it.tiers.length > 1 ? (
         <table className="mt-3 w-full text-sm">
@@ -67,7 +67,7 @@ function PromoCard({ it, today }: { it: BankPromoItem; today: ISODate }) {
             {it.tiers.map((t) => (
               <tr key={`${t.min}-${t.max}`}>
                 <td className="py-2 tabular-nums">{range(t.min, t.max)}</td>
-                <td className="py-2 text-right text-base font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">{rpShort(t.value)}</td>
+                <td className="py-2 text-right text-base font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">{rp(t.value)}</td>
               </tr>
             ))}
           </tbody>
@@ -75,7 +75,7 @@ function PromoCard({ it, today }: { it: BankPromoItem; today: ISODate }) {
       ) : null}
 
       <dl className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
-        {it.tiers.length === 1 && <Row k="Belanja">{range(it.tiers[0].min, it.tiers[0].max)} → <b className="text-emerald-700">{rpShort(it.tiers[0].value)}</b></Row>}
+        {it.tiers.length === 1 && <Row k="Belanja">{range(it.tiers[0].min, it.tiers[0].max)} → <b className="text-emerald-700">{rp(it.tiers[0].value)}</b></Row>}
         {!it.tiers.length && it.minTrx ? <Row k="Min. belanja">{rp(it.minTrx)}</Row> : null}
         {it.tenor && <Row k="Cicilan">{it.tenor}</Row>}
         {it.scheme && <Row k="Cara">{it.scheme}</Row>}
