@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmptyBlock, PageIntro, Panel } from "@/components/kit";
 import { RetryButton } from "@/components/kit/RetryButton";
-import { BankPromoForm, DeleteLetter, LetterExcel } from "@/components/modules/BankPromoForm";
+import { BankPromoForm, DeleteLetter, LetterExcel, RestoreLetter } from "@/components/modules/BankPromoForm";
 import { PromoHub, type HubLetter, type HubLink } from "@/components/modules/PromoHub";
 import { appConfig } from "@/config/app";
 import { requireSession } from "@/lib/auth/session";
@@ -66,7 +66,7 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
 
       {isAdmin && (
         <Panel title="Upload program letter" desc="Satu tempat untuk semua program letter. Excel Promo Samsung & Promo PWP tetap lewat menu Upload.">
-          <BankPromoForm />
+          <BankPromoForm existing={data.letters.map((l) => ({ id: l.id, title: l.title }))} />
           {data.letters.length > 0 && (
             <ul className="mt-4 divide-y divide-slate-200 text-sm dark:divide-slate-700">
               {data.letters.map((l) => (
@@ -80,6 +80,22 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
                 </li>
               ))}
             </ul>
+          )}
+          {(data.trash ?? []).length > 0 && (
+            <details className="mt-4 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
+              <summary className="cursor-pointer font-bold">Cadangan: promo yang dihapus / diganti ({data.trash!.length})</summary>
+              <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-700">
+                {data.trash!.map((l) => (
+                  <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+                    <span className="min-w-0">
+                      <b>{l.title}</b> <span className="sd-chip">{CAT[letterCategory(l)]}</span>
+                      <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo · dihapus/diganti {timeAgo(Date.parse(String(l.deletedAt)))}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-3"><LetterExcel letter={{ title: l.title, category: letterCategory(l), brand: l.brand ?? "", terms: l.terms, items: l.items }} /><RestoreLetter id={l.id} title={l.title} /></span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           <p className="mt-3 text-xs text-slate-500">Import Excel Promo Samsung / PWP: <Link href="/upload" className="font-semibold text-blue-600">menu Upload</Link>.</p>
         </Panel>
