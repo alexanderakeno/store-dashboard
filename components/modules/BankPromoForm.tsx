@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, FileText, Loader2, Upload } from "lucide-react";
 import { itemHeadline } from "@/lib/domain/bankPromo";
-import type { BankPromoLetter } from "@/types/bankPromo";
+import type { BankPromoLetter, PromoCategory } from "@/types/bankPromo";
 import { loadSheetJS } from "./ImportRawForm";
 import { postJson } from "./postJson";
 
@@ -87,8 +87,8 @@ export function BankPromoForm() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-500">
-        Upload <b>program letter</b> promo bank / BNPL (PDF, foto, atau Excel). AI membaca tabel bank, tier minimal transaksi, tenor, kode remarks dan periode.
-        Cek hasilnya dulu sebelum disimpan. Upload ulang file dengan nama yang sama akan menimpa versi lama.
+        Upload <b>program letter</b> apa saja (PDF, foto, atau Excel): promo bank umum, atau promo khusus brand Android / Apple. AI membaca isinya dan memilih
+        masuk ke Promo Bank, Promo Android, atau Promo Apple (bisa diganti sebelum disimpan). Upload ulang file dengan nama yang sama akan menimpa versi lama.
       </p>
       <label className="relative flex min-h-[84px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 dark:border-slate-700">
         <input ref={input} type="file" accept=".pdf,.xlsx,.xls,image/jpeg,image/png,application/pdf" disabled={!!busy} className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -106,6 +106,17 @@ export function BankPromoForm() {
             {draft.items.filter((i) => i.kind === "bank").length} promo bank · {draft.items.filter((i) => i.kind === "bnpl").length} promo BNPL · {draft.terms.length} S&amp;K
             {draft.ranges[0] ? ` · ${dm(draft.ranges[0].from)} – ${dm(draft.ranges[draft.ranges.length - 1].to)}` : ""}
           </p>
+          <label className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">Masuk ke</span>
+            <select className="sd-select !w-auto !min-h-9" value={draft.category ?? "bank"} onChange={(e) => setDraft((d) => (d ? { ...d, category: e.target.value as PromoCategory } : d))}>
+              <option value="bank">Promo Bank</option>
+              <option value="android">Promo Android</option>
+              <option value="apple">Promo Apple</option>
+            </select>
+            {draft.category !== "bank" && (
+              <input className="sd-input !w-36 !min-h-9" placeholder="Brand" value={draft.brand ?? ""} onChange={(e) => setDraft((d) => (d ? { ...d, brand: e.target.value } : d))} />
+            )}
+          </label>
           <ul className="max-h-80 divide-y divide-slate-200 overflow-auto rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
             {draft.items.map((it) => (
               <li key={it.id} className="flex items-start gap-2 px-3 py-2">
@@ -125,7 +136,7 @@ export function BankPromoForm() {
       {msg && <div className={`alert ${msg.ok ? "ok" : "warn"} small`}>{msg.text}</div>}
       {draft && draft.items.length > 0 && (
         <button type="button" className="sd-btn primary w-full justify-center !py-3 !text-base" onClick={() => void save()} disabled={!!busy}>
-          {busy === "save" ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />} Simpan Promo Bank
+          {busy === "save" ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />} Simpan Promo
         </button>
       )}
     </div>
