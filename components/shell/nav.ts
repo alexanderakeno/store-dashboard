@@ -52,11 +52,12 @@ export const NAV: NavEntry[] = [
     icon: "tag",
     color: "text-amber-300",
     items: [
-      { href: "/promo-hari-ini", label: "Promo Hari Ini", icon: "sparkles", color: "text-amber-300" },
       { href: "/promo-bank", label: "Promo Bank", icon: "card", color: "text-blue-400" },
-      { href: "/promo-pwp", label: "Promo PWP", icon: "tag", color: "text-emerald-400" },
-      { href: "/promo-samsung", label: "Promo Samsung", icon: "tag", color: "text-sky-400" },
-      { href: "/promo", label: "Promo per Brand", icon: "tag", color: "text-pink-400" },
+      { href: "/promo-apple", label: "Promo Apple", icon: "tag", color: "text-slate-200" },
+      { href: "/promo-android", label: "Promo Android", icon: "tag", color: "text-emerald-400" },
+      { href: "/promo-po", label: "Promo PO", icon: "tag", color: "text-violet-400" },
+      { href: "/promo-pwp", label: "Promo PWP", icon: "tag", color: "text-sky-400" },
+      { href: "/promo-booster", label: "Promo Booster", icon: "sparkles", color: "text-amber-300" },
     ],
   },
   {
