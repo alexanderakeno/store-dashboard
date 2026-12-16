@@ -1,5 +1,5 @@
 import type { ISODate } from "@/types/domain";
-import type { BankPromoItem, BankPromoLetter, BankTier } from "@/types/bankPromo";
+import type { BankPromoItem, BankPromoLetter, BankTier, PromoCategory } from "@/types/bankPromo";
 import type { PromoRange } from "@/types/samsungPromo";
 import { promoState, type PromoState } from "./samsungPromo";
 
@@ -30,6 +30,30 @@ function cleanTiers(v: unknown): BankTier[] {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
+const ANDROID_BRAND = /\b(oppo|samsung|galaxy|xiaomi|redmi|poco|vivo|iqoo|infinix|huawei|realme|motorola|moto|tecno|honor|nothing|asus|zte|nubia)\b/i;
+const APPLE_BRAND = /\b(apple|iphone|ipad|macbook|imac|airpods|apple watch)\b/i;
+
+/** Brand named in a text ("Oppo", "Apple", …), or "". */
+export function brandIn(text: string): string {
+  const a = text.match(ANDROID_BRAND)?.[1];
+  if (a) return /galaxy/i.test(a) ? "Samsung" : /redmi|poco/i.test(a) ? "Xiaomi" : a[0].toUpperCase() + a.slice(1).toLowerCase();
+  return APPLE_BRAND.test(text) ? "Apple" : "";
+}
+
+/** Bank (all products) or a brand letter: judged from the title, then from what every line applies to. */
+export function guessCategory(title: string, items: Pick<BankPromoItem, "products">[]): PromoCategory {
+  if (ANDROID_BRAND.test(title)) return "android";
+  if (APPLE_BRAND.test(title)) return "apple";
+  const prods = items.map((i) => i.products).filter(Boolean);
+  if (prods.length && prods.every((p) => ANDROID_BRAND.test(p) && !APPLE_BRAND.test(p))) return "android";
+  if (prods.length && prods.every((p) => APPLE_BRAND.test(p) && !/android/i.test(p))) return "apple";
+  return "bank";
+}
+
+const CATS: PromoCategory[] = ["bank", "apple", "android"];
+export const letterCategory = (l: Pick<BankPromoLetter, "category" | "title" | "items">): PromoCategory => (l.category && CATS.includes(l.category) ? l.category : guessCategory(l.title, l.items));
+export const letterBrand = (l: Pick<BankPromoLetter, "brand" | "title" | "items">): string => l.brand || brandIn(`${l.title} ${l.items.map((i) => i.products).join(" ")}`);
+
 /** Validate / trim a letter coming from the AI or the browser (never trust its shape). */
 export function cleanLetter(raw: unknown, source: string): Omit<BankPromoLetter, "updatedAt" | "updatedBy"> {
   const b = (raw ?? {}) as Record<string, unknown>;
@@ -55,9 +79,12 @@ export function cleanLetter(raw: unknown, source: string): Omit<BankPromoLetter,
       notes: arr(o.notes, 8).map((n) => str(n, 200)).filter(Boolean),
     };
   }).filter((it) => it.provider && (it.tiers.length || it.name));
+  const category = CATS.includes(b.category as PromoCategory) ? (b.category as PromoCategory) : guessCategory(title, items);
   return {
     id: str(b.id, 80) || slug(title) || `letter-${Date.now()}`,
     title,
+    category,
+    brand: str(b.brand, 40) || (category === "bank" ? "" : brandIn(`${title} ${items.map((i) => i.products).join(" ")}`)),
     source: str(source, 200),
     ranges: letterRanges.length ? letterRanges : [...new Map(items.flatMap((it) => it.ranges).map((r) => [`${r.from}|${r.to}`, r])).values()],
     terms: arr(b.terms, 40).map((t) => str(t, 500)).filter(Boolean),
