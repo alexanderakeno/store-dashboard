@@ -47,19 +47,7 @@ export const NAV: NavEntry[] = [
       { href: "/markas", label: "Markas AI 3D", icon: "sparkles", color: "text-orange-400", ownerOnly: true },
     ],
   },
-  {
-    label: "Promo",
-    icon: "tag",
-    color: "text-amber-300",
-    items: [
-      { href: "/promo-bank", label: "Promo Bank", icon: "card", color: "text-blue-400" },
-      { href: "/promo-apple", label: "Promo Apple", icon: "tag", color: "text-slate-200" },
-      { href: "/promo-android", label: "Promo Android", icon: "tag", color: "text-emerald-400" },
-      { href: "/promo-po", label: "Promo PO", icon: "tag", color: "text-violet-400" },
-      { href: "/promo-pwp", label: "Promo PWP", icon: "tag", color: "text-sky-400" },
-      { href: "/promo-booster", label: "Promo Booster", icon: "sparkles", color: "text-amber-300" },
-    ],
-  },
+  { href: "/promo", label: "Promo", icon: "tag", color: "text-amber-300" },
   {
     label: "Target Fokus",
     icon: "gauge",
