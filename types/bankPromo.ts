@@ -55,9 +55,15 @@ export interface BankPromoLetter {
   items: BankPromoItem[];
   updatedAt: string;
   updatedBy: string;
+  /** Set when the letter was deleted or replaced by a newer upload: kept as a backup that can be restored. */
+  deletedAt?: string;
+  /** Row that could not be read: its original cell is written back untouched (never dropped). */
+  raw?: string;
 }
 
 /** Everything stored in master tab `APP_BankPromo` (one row per letter). */
 export interface BankPromo {
   letters: BankPromoLetter[];
+  /** Deleted / replaced letters (newest first), restorable. Filled by `getBankPromo`. */
+  trash?: BankPromoLetter[];
 }
