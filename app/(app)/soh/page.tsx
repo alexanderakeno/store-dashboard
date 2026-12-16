@@ -24,6 +24,8 @@ import { soApple } from "@/lib/domain/soForm";
 import { SoFormDownload } from "@/components/modules/SoFormDownload";
 import { getPwpPromo } from "@/lib/pwpPromo";
 import { pwpPrices, variantPwp } from "@/lib/domain/pwpPromo";
+import { getBankPromo } from "@/lib/bankPromo";
+import { activeLetters } from "@/lib/domain/sohLetterPromo";
 
 /**
  * Price list per SOH article (+ Samsung PWP / trade in / EIP / ETP per variant), memoised per
@@ -142,7 +144,9 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
 
   // price popup per SKU (with Samsung promos): optional — a failed price-list read must not hide the stock
   const today = todayIn(appConfig().timeZone);
-  const prices = await sohPrices(soh, today);
+  const [prices, bankPromo] = await Promise.all([sohPrices(soh, today), getBankPromo().catch(() => null)]);
+  // uploaded program letters (bank / brand) → promo boxes in the price popup
+  const letters = bankPromo ? activeLetters(bankPromo.letters, today) : [];
   // accessories: the accessories price list per article (else the SOH unit price) — optional as well
   const acc = await getAccPriceList().catch(() => null);
   // Qoala / Koala protection and provider products (Telkomsel, Indosat, XL …) are not shelf stock: hidden
@@ -163,7 +167,7 @@ export default async function SohPage({ searchParams }: { searchParams: SearchPa
       />
       <Tabs kosong={false} count={kosongCount} />
       {!promotor && <SoFormDownload brands={soList} sohDate={soh.date ? dmy(soh.date) : "terakhir"} apple={appleSo ? { articles: appleSo.articles, qty: appleSo.qty } : null} />}
-      <SohView priceLink={!promotor} categories={soh.categories} packed={packSohRows(sohRows(items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
+      <SohView letters={letters} priceLink={!promotor} categories={soh.categories} packed={packSohRows(sohRows(items, p.snap.lines, p.asOf), soh.categories)} prices={prices} accPrices={Object.keys(accPrices).length ? accPrices : undefined} today={today} initialCat={p.q.cat ?? ""} initialSearch={(p.q.s ?? "").trim()} initialType={p.q.j ?? ""} initialSeries={p.q.sr ?? ""} />
     </div>
   );
 }
