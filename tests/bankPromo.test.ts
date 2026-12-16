@@ -26,8 +26,8 @@ test("cleanLetter normalises AI output", () => {
   assert.equal(l.items[2].kind, "bank");
   assert.deepEqual(l.items[2].ranges, raw.ranges, "item without period takes the letter period");
   assert.deepEqual(l.terms, ["1 kartu hanya untuk 1 kali transaksi"]);
-  assert.equal(itemHeadline(bca), "s/d Rp1,5jt · min 3jt · 3, 6, 12, 18 & 24 bln");
-  assert.equal(itemHeadline(l.items[1]), "min 5jt · 12 bln");
+  assert.equal(itemHeadline(bca), "s/d Rp1.500.000 · min Rp3.000.000 · 3, 6, 12, 18 & 24 bln");
+  assert.equal(itemHeadline(l.items[1]), "min Rp5.000.000 · 12 bln");
 });
 
 test("expired lines drop out by date", () => {
@@ -53,4 +53,13 @@ test("guessCategory: brand letters go to Android / Apple, general letters to Ban
   assert.equal(guessCategory("Launching iPhone 18", []), "apple");
   assert.equal(guessCategory("Promo Desember", [{ products: "Galaxy S26 Series" }]), "android");
   assert.equal(brandIn("Galaxy S26"), "Samsung");
+});
+
+import { promoState } from "../lib/domain/samsungPromo";
+
+test("promo lines end with their own period and with the program period", () => {
+  const today = "2027-01-12";
+  assert.equal(itemState({ ranges: [{ from: "2026-12-07", to: "2027-01-11" }] }, today), "selesai");
+  assert.equal(itemState({ ranges: [{ from: "2026-12-07", to: "2027-01-11" }] }, "2027-01-11"), "aktif");
+  assert.equal(promoState([{ from: "2026-12-07", to: "2027-01-11" }], today), "selesai");
 });
