@@ -1,7 +1,8 @@
 import { EmptyBlock, PageIntro, Panel } from "@/components/kit";
 import { RetryButton } from "@/components/kit/RetryButton";
 import { BankPromoForm, DeleteLetter } from "@/components/modules/BankPromoForm";
-import { BankPromoCard } from "@/components/modules/BankPromoView";
+import { BankRow, BnplGroup } from "@/components/modules/BankPromoView";
+import { BankPromoCalc } from "@/components/modules/BankPromoCalc";
 import { appConfig } from "@/config/app";
 import { requireSession } from "@/lib/auth/session";
 import { getBankPromo } from "@/lib/bankPromo";
@@ -38,6 +39,7 @@ export default async function PromoBankPage() {
   const sort = (a: { it: BankPromoItem }, b: { it: BankPromoItem }) => order(a.it, today) - order(b.it, today) || a.it.provider.localeCompare(b.it.provider);
   const bank = all.filter((x) => x.it.kind === "bank").sort(sort);
   const bnpl = all.filter((x) => x.it.kind === "bnpl").sort(sort);
+  const groups = [...bnpl.reduce((m, { it }) => m.set(it.provider, [...(m.get(it.provider) ?? []), it]), new Map<string, BankPromoItem[]>())];
   const letters = data.letters.filter((l) => l.items.some((it) => itemState(it, today) !== "selesai"));
   const old = data.letters.filter((l) => !letters.includes(l));
 
@@ -47,15 +49,24 @@ export default async function PromoBankPage() {
 
       {!all.length && <Panel><EmptyBlock title="Belum ada promo bank yang berjalan" need={false}>{isAdmin ? "Upload program letter di bawah." : "Minta admin upload program letter promo bank."}</EmptyBlock></Panel>}
 
-      {bank.length > 0 && (
-        <Panel title="Kartu Kredit / Debit" desc={`${bank.length} promo`}>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{bank.map(({ it }) => <BankPromoCard key={`${it.id}`} it={it} today={today} />)}</div>
+      {all.length > 0 && (
+        <Panel title="Cek promo untuk harga ini" desc="Yang tampil hanya promo yang berjalan hari ini.">
+          <BankPromoCalc items={all.filter(({ it }) => itemState(it, today) === "aktif").map(({ it }) => it)} />
         </Panel>
       )}
-      {bnpl.length > 0 && (
-        <Panel title="BNPL / Paylater" desc={`${bnpl.length} promo`}>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{bnpl.map(({ it }) => <BankPromoCard key={`${it.id}`} it={it} today={today} />)}</div>
-        </Panel>
+      {(bank.length > 0 || bnpl.length > 0) && (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          {bank.length > 0 && (
+            <Panel title="Kartu Kredit / Debit" desc={`${bank.length} promo`}>
+              <div>{bank.map(({ it }) => <BankRow key={it.id} it={it} today={today} />)}</div>
+            </Panel>
+          )}
+          {bnpl.length > 0 && (
+            <Panel title="BNPL / Paylater" desc={`${bnpl.length} promo`}>
+              <div>{groups.map(([p, items], i) => <BnplGroup key={p} provider={p} items={items} today={today} open={i === 0} />)}</div>
+            </Panel>
+          )}
+        </div>
       )}
 
       {letters.map((l) => l.terms.length > 0 && (
