@@ -269,6 +269,9 @@ html.dark .sd-tab[aria-current="page"], html.dark .sd-tab[aria-selected="true"] 
 .sd-pill[aria-current="true"] { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
 html.dark .sd-pill[aria-current="true"] { background: #0a84ff1f; border-color: #1e3a8a; color: #5aa5ff; }
 
+.sd-chip { display: inline-block; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-size: 12px; padding: 2px 7px; white-space: nowrap; }
+html.dark .sd-chip { background: #0a84ff1f; color: #93c5fd; }
+
 .sd-input, .sd-select {
   width: 100%; min-height: 42px; padding: 8px 12px; font-size: 14px;
   border: 1px solid var(--block-border); border-radius: var(--block-radius-control);

@@ -7,7 +7,7 @@ import Link from "next/link";
 
 export default async function PromoPage({ searchParams }: { searchParams: SearchParams }) {
   const p = await loadPage(searchParams);
-  if (p.state !== "ok") return <PageStatus title="Promo Board" p={p} />;
+  if (p.state !== "ok") return <PageStatus title="Promo per Brand" p={p} />;
   const promo = p.snap.extras.promo ?? [];
   const q = (p.q.q ?? "").toLowerCase();
   const brand = p.q.brand ?? "";
@@ -17,7 +17,7 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
     .filter((b) => b.items.length);
   return (
     <div className="sd-content">
-      <PageIntro title="Promo Board" desc={`Promo aktif per brand · sumber: tab Rekap Promo (${monthLabel(p.month)}).`} />
+      <PageIntro title="Promo per Brand" desc={`Promo aktif per brand · sumber: tab Rekap Promo (${monthLabel(p.month)}).`} />
       {!promo.length ? (
         <EmptyBlock title="Tab Rekap Promo tidak ditemukan / kosong">Tambahkan tab &quot;Rekap Promo&quot; (nama brand di atas pasangan kolom Promo | Keterangan) di file bulanan.</EmptyBlock>
       ) : (

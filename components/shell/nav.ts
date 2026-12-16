@@ -1,6 +1,6 @@
 /**
  * Sidebar menu. Order and grouping follow the reference layout:
- * Dashboard · Target Fokus · Administrasi · Promo Board · Reporting · System.
+ * Dashboard · Promo · Target Fokus · Administrasi · Reporting · System.
  */
 export type IconName =
   | "dashboard" | "trending" | "summary" | "users" | "wallet" | "package" | "stokan"
@@ -44,9 +44,20 @@ export const NAV: NavEntry[] = [
       { href: "/stokan", label: "Stokan", icon: "stokan", color: "text-slate-300" },
       { href: "/pricelist", label: "Price List", icon: "tag", color: "text-pink-400" },
       { href: "/price-ticket", label: "Price Ticket", icon: "tag", color: "text-rose-400" },
-      { href: "/promo-samsung", label: "Promo Samsung", icon: "tag", color: "text-sky-400" },
-      { href: "/promo-pwp", label: "Promo PWP", icon: "tag", color: "text-emerald-400" },
       { href: "/markas", label: "Markas AI 3D", icon: "sparkles", color: "text-orange-400", ownerOnly: true },
+    ],
+  },
+  {
+    label: "Promo",
+    icon: "tag",
+    color: "text-amber-300",
+    items: [
+      { href: "/promo-bank", label: "Promo Bank", icon: "card", color: "text-blue-400" },
+      { href: "/promo-apple", label: "Promo Apple", icon: "tag", color: "text-slate-200" },
+      { href: "/promo-android", label: "Promo Android", icon: "tag", color: "text-emerald-400" },
+      { href: "/promo-po", label: "Promo PO", icon: "tag", color: "text-violet-400" },
+      { href: "/promo-pwp", label: "Promo PWP", icon: "tag", color: "text-sky-400" },
+      { href: "/promo-booster", label: "Promo Booster", icon: "sparkles", color: "text-amber-300" },
     ],
   },
   {
@@ -72,7 +83,6 @@ export const NAV: NavEntry[] = [
       { href: "/upload", label: "Data Upload", icon: "upload", color: "text-indigo-400" },
     ],
   },
-  { href: "/promo", label: "Promo Board", icon: "tag", color: "text-amber-300" },
   { href: "/dra", label: "DRA Stok & Sales", icon: "package", color: "text-teal-300", adminOnly: true },
   {
     label: "Reporting",

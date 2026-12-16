@@ -10,6 +10,7 @@ import type { AccessEntry } from "@/types/access";
 import type { PriceChange } from "@/lib/domain/priceHistory";
 import type { SamsungPromo } from "@/types/samsungPromo";
 import type { PwpPromo } from "@/types/pwpPromo";
+import type { BankPromo, BankPromoLetter } from "@/types/bankPromo";
 import type { DraPack, DraSnapshot } from "@/types/dra";
 
 /** A monthly spreadsheet registered in the app (master sheet `APP_Months`). */
@@ -161,6 +162,11 @@ export interface DataSource {
   getPwpPromo(): Promise<PwpPromo | null>;
   /** Replaces the stored PWP promo. */
   savePwpPromo(promo: Omit<PwpPromo, "updatedAt" | "updatedBy">, by: string): Promise<void>;
+
+  /** Imported bank / BNPL program letters (empty list = none). */
+  getBankPromo(): Promise<BankPromo>;
+  /** Replaces all stored program letters. */
+  saveBankPromo(letters: BankPromoLetter[]): Promise<void>;
 }
 
 export interface HistoryInput {
