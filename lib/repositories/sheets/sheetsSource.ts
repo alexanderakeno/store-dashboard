@@ -567,15 +567,18 @@ export class SheetsSource implements DataSource {
       try {
         const d = JSON.parse(String(r.data || "null")) as BankPromoLetter | null;
         if (d && Array.isArray(d.items)) letters.push({ ...d, source: normalizeText(r.source), updatedAt: normalizeText(r.updatedAt), updatedBy: normalizeText(r.updatedBy) });
+        else throw new Error("bad row");
       } catch {
-        continue;
+        // unreadable row: keep it as-is so a later save never drops it
+        const id = normalizeText(r.id) || `rusak-${letters.length}`;
+        letters.push({ id, title: `(tidak terbaca) ${id}`, source: normalizeText(r.source), ranges: [], terms: [], items: [], updatedAt: normalizeText(r.updatedAt), updatedBy: normalizeText(r.updatedBy), deletedAt: "0000", raw: String(r.data ?? "") });
       }
     }
     return { letters };
   }
 
   async saveBankPromo(letters: BankPromoLetter[]): Promise<void> {
-    await this.rewrite("bankPromo", letters.map((l) => [l.id, JSON.stringify({ ...l, updatedAt: undefined, updatedBy: undefined, source: undefined }), l.source, l.updatedAt, l.updatedBy]));
+    await this.rewrite("bankPromo", letters.map((l) => [l.id, l.raw ?? JSON.stringify({ ...l, updatedAt: undefined, updatedBy: undefined, source: undefined }), l.source, l.updatedAt, l.updatedBy]));
   }
 
   async audit(entry: Omit<AuditEntry, "ts">): Promise<void> {
