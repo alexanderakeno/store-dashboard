@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { EmptyBlock, PageIntro, Panel } from "@/components/kit";
 import { RetryButton } from "@/components/kit/RetryButton";
-import { BankPromoForm, DeleteLetter, LetterExcel, RestoreLetter } from "@/components/modules/BankPromoForm";
+import { BankPromoForm, DeleteLetter, LetterExcel, MoveLetter, RestoreLetter } from "@/components/modules/BankPromoForm";
 import { PromoHub, type HubLetter, type HubLink } from "@/components/modules/PromoHub";
 import { appConfig } from "@/config/app";
-import { requireSession } from "@/lib/auth/session";
+import { isOwner, requireSession } from "@/lib/auth/session";
 import { getBankPromo } from "@/lib/bankPromo";
 import { itemState, letterBrand, letterCategory } from "@/lib/domain/bankPromo";
 import { todayIn } from "@/lib/domain/period";
@@ -20,7 +20,7 @@ const CAT: Record<PromoCategory, string> = { bank: "Bank", android: "Android", a
 export default async function PromoPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await requireSession();
   const q = await searchParams;
-  const isAdmin = session.role === "admin";
+  const owner = isOwner(session); // upload & manage program letters: owner only
   const today = todayIn(appConfig().timeZone);
   let data: BankPromo;
   try {
@@ -46,7 +46,8 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
     .map((l) => ({
       id: l.id, title: l.title, ranges: l.ranges, terms: l.terms,
       category: letterCategory(l), brand: letterCategory(l) === "bank" ? "" : letterBrand(l),
-      items: l.items.filter((it) => itemState(it, today) !== "selesai").sort((x, y) => order(x, today) - order(y, today)),
+      // a line disappears after its own end date, and every line disappears after the program's end date
+      items: (l.ranges.length && promoState(l.ranges, today) === "selesai" ? [] : l.items.filter((it) => itemState(it.ranges.length ? it : { ranges: l.ranges }, today) !== "selesai")).sort((x, y) => order(x, today) - order(y, today)),
     }))
     .filter((l) => l.items.length);
   const links: HubLink[] = [
@@ -64,19 +65,19 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
       <PageIntro title="Promo" desc="Klik kategori promo, pilih program, lalu klik bank / BNPL untuk detailnya. Promo yang lewat periodenya otomatis hilang." />
       <PromoHub letters={letters} links={links} today={today} initial={initial} />
 
-      {isAdmin && (
+      {owner && (
         <Panel title="Upload program letter" desc="Satu tempat untuk semua program letter. Excel Promo Samsung & Promo PWP tetap lewat menu Upload.">
           <BankPromoForm existing={data.letters.map((l) => ({ id: l.id, title: l.title }))} sheetUrl={appConfig().masterSheetId ? `https://docs.google.com/spreadsheets/d/${appConfig().masterSheetId}/edit` : ""} />
           {data.letters.length > 0 && (
             <ul className="mt-4 divide-y divide-slate-200 text-sm dark:divide-slate-700">
               {data.letters.map((l) => (
-                <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+                <li key={l.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
                   <span className="min-w-0">
-                    <b>{l.title}</b> <span className="sd-chip">{CAT[letterCategory(l)]}{letterBrand(l) && letterCategory(l) !== "bank" ? ` · ${letterBrand(l)}` : ""}</span>
+                    <b>{l.title}</b>{letterBrand(l) && letterCategory(l) !== "bank" ? <span className="text-xs text-slate-500"> · {letterBrand(l)}</span> : null}
                     {!shown.has(l.id) ? <span className="text-slate-400"> (sudah berakhir)</span> : null}
                     <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo{l.ranges[0] ? ` · ${dateShort(l.ranges[0].from)} – ${dateShort(l.ranges[l.ranges.length - 1].to)}` : ""}{l.updatedAt ? ` · diimport ${timeAgo(Date.parse(l.updatedAt))}` : ""}</span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-3"><LetterExcel letter={{ title: l.title, category: letterCategory(l), brand: l.brand ?? "", terms: l.terms, items: l.items }} /><DeleteLetter id={l.id} title={l.title} /></span>
+                  <span className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end"><MoveLetter id={l.id} category={letterCategory(l)} brand={letterCategory(l) === "bank" ? "" : letterBrand(l)} /><LetterExcel letter={{ title: l.title, category: letterCategory(l), brand: l.brand ?? "", terms: l.terms, items: l.items }} /><DeleteLetter id={l.id} title={l.title} /></span>
                 </li>
               ))}
             </ul>
@@ -86,7 +87,7 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
               <summary className="cursor-pointer font-bold">Cadangan: promo yang dihapus / diganti ({data.trash!.length})</summary>
               <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-700">
                 {data.trash!.map((l) => (
-                  <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+                  <li key={l.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
                     <span className="min-w-0">
                       <b>{l.title}</b> <span className="sd-chip">{CAT[letterCategory(l)]}</span>
                       <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo · dihapus/diganti {timeAgo(Date.parse(String(l.deletedAt)))}</span>

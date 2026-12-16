@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/auth/session";
 import { BadRequest, assertSameOrigin, handle, jsonBody } from "@/lib/http";
 import { dataSource } from "@/lib/repositories";
 import { cleanLetter } from "@/lib/domain/bankPromo";
@@ -21,7 +21,7 @@ const rows = (v: unknown, max: number): unknown[][] => (Array.isArray(v) ? v.sli
 /** Admin: read the promo currently in the Google Sheet tab "Raw Promo" (edited there by hand or by the last upload). */
 export async function GET() {
   return handle(async () => {
-    await requireAdmin();
+    await requireOwner();
     const r = await dataSource().getRawPromo();
     return NextResponse.json({ source: r.source, rawRows: r.raw.length, letter: toLetter(r) }, { headers: { "Cache-Control": "no-store" } });
   });
@@ -31,7 +31,7 @@ export async function GET() {
 export async function POST(req: Request) {
   return handle(async () => {
     assertSameOrigin(req);
-    await requireAdmin();
+    await requireOwner();
     const b = await jsonBody<{ source?: unknown; template?: unknown; terms?: unknown; raw?: unknown }>(req);
     const source = String(b.source ?? "").slice(0, 200);
     if (!source) throw new BadRequest("Nama file kosong");

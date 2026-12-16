@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { BankRow, BnplGroup } from "./BankPromoView";
+import { PromoDetail } from "./PromoDetail";
 import { dateShort } from "@/lib/format";
 import type { ISODate } from "@/types/domain";
 import type { BankPromoItem, BankPromoLetter, PromoCategory } from "@/types/bankPromo";
@@ -134,9 +134,7 @@ export function PromoHub({ letters, links, today, initial }: { letters: HubLette
 
       {letter && provider && (
         <Popup title={provider} sub={`${letter.title} · ${items.length} promo`} onClose={close} onBack={() => setProvider(null)}>
-          {items[0]?.kind === "bnpl"
-            ? <BnplGroup provider={provider} items={items} today={today} open />
-            : <div>{items.map((it) => <BankRow key={it.id} it={it} today={today} />)}</div>}
+          <PromoDetail items={items} today={today} />
         </Popup>
       )}
     </>

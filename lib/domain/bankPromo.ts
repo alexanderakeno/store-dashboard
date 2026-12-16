@@ -108,14 +108,17 @@ export function short(n: number): string {
   return String(n);
 }
 
-/** "Disc s/d 1,5jt · min 3jt" — one line summary of an item. */
+/** Exact Rupiah ("Rp1.500.000"): promo numbers are never rounded. */
+const full = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
+
+/** "s/d Rp1.500.000 · min Rp3.000.000" — one line summary of an item. */
 export function itemHeadline(it: BankPromoItem): string {
   const parts: string[] = [];
   if (it.tiers.length) {
     const top = Math.max(...it.tiers.map((t) => t.value));
-    parts.push(`${it.tiers.length > 1 ? "s/d " : ""}Rp${short(top)}`);
-    parts.push(`min ${short(Math.min(...it.tiers.map((t) => t.min)))}`);
-  } else if (it.minTrx) parts.push(`min ${short(it.minTrx)}`);
+    parts.push(`${it.tiers.length > 1 ? "s/d " : ""}${full(top)}`);
+    parts.push(`min ${full(Math.min(...it.tiers.map((t) => t.min)))}`);
+  } else if (it.minTrx) parts.push(`min ${full(it.minTrx)}`);
   if (it.tenor) parts.push(it.tenor);
   return parts.join(" · ");
 }

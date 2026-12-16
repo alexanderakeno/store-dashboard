@@ -323,3 +323,31 @@ export function RestoreLetter({ id, title }: { id: string; title: string }) {
     </button>
   );
 }
+
+/** Owner: choose where an uploaded letter is shown (Promo Bank / Android / Apple). */
+export function MoveLetter({ id, category, brand }: { id: string; category: PromoCategory; brand: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const move = async (cat: PromoCategory) => {
+    let b = brand;
+    if (cat !== "bank" && !b) b = (prompt("Brand (mis. Oppo, Samsung, Apple)?", cat === "apple" ? "Apple" : "") ?? "").trim();
+    setBusy(true);
+    try {
+      const r = await postJson("/api/bank-promo", { move: { id, category: cat, brand: b } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? `Gagal (HTTP ${r.status})`);
+      router.refresh();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <select aria-label="Masuk ke promo" className="sd-select !min-h-8 !w-auto !py-1 !text-xs" value={category} disabled={busy} onChange={(e) => void move(e.target.value as PromoCategory)}>
+      <option value="bank">Promo Bank</option>
+      <option value="android">Promo Android</option>
+      <option value="apple">Promo Apple</option>
+    </select>
+  );
+}

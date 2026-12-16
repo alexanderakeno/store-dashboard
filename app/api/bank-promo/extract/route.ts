@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { appConfig } from "@/config/app";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/auth/session";
 import { BadRequest, assertSameOrigin, handle, jsonBody } from "@/lib/http";
 import { readBankLetter } from "@/lib/bankPromoAi";
 import { cleanLetter } from "@/lib/domain/bankPromo";
@@ -17,7 +17,7 @@ const MIMES = new Set(["application/pdf", "image/jpeg", "image/png"]);
 export async function POST(req: Request) {
   return handle(async () => {
     assertSameOrigin(req);
-    await requireAdmin();
+    await requireOwner();
     const b = await jsonBody<{ name?: unknown; mime?: unknown; data?: unknown; text?: unknown }>(req);
     const name = String(b.name ?? "promo").slice(0, 200);
     const cfg = appConfig();
