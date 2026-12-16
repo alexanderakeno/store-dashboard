@@ -66,7 +66,7 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
 
       {isAdmin && (
         <Panel title="Upload program letter" desc="Satu tempat untuk semua program letter. Excel Promo Samsung & Promo PWP tetap lewat menu Upload.">
-          <BankPromoForm existing={data.letters.map((l) => ({ id: l.id, title: l.title }))} />
+          <BankPromoForm existing={data.letters.map((l) => ({ id: l.id, title: l.title }))} sheetUrl={appConfig().masterSheetId ? `https://docs.google.com/spreadsheets/d/${appConfig().masterSheetId}/edit` : ""} />
           {data.letters.length > 0 && (
             <ul className="mt-4 divide-y divide-slate-200 text-sm dark:divide-slate-700">
               {data.letters.map((l) => (
