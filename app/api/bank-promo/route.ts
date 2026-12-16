@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireOwner } from "@/lib/auth/session";
 import { BadRequest, assertSameOrigin, handle, jsonBody } from "@/lib/http";
 import { invalidate } from "@/lib/cache";
 import { dataSource } from "@/lib/repositories";
@@ -28,10 +28,23 @@ const keep = (letters: BankPromoLetter[]) => {
 export async function POST(req: Request) {
   return handle(async () => {
     assertSameOrigin(req);
-    const s = await requireAdmin();
-    const b = await jsonBody<{ letter?: unknown; source?: unknown; restore?: unknown }>(req);
+    const s = await requireOwner();
+    const b = await jsonBody<{ letter?: unknown; source?: unknown; restore?: unknown; move?: { id?: unknown; category?: unknown; brand?: unknown } }>(req);
     const { letters } = await dataSource().getBankPromo();
     const now = new Date().toISOString();
+
+    // change where an uploaded letter is shown (Bank / Android / Apple) without uploading it again
+    if (b.move && typeof b.move.id === "string") {
+      const cat = String(b.move.category ?? "");
+      if (!["bank", "android", "apple"].includes(cat)) throw new BadRequest("Kategori harus Bank, Android, atau Apple");
+      const hit = letters.find((l) => l.id === b.move!.id && !l.deletedAt);
+      if (!hit) throw new BadRequest("Program letter tidak ditemukan");
+      const brand = cat === "bank" ? "" : String(b.move.brand ?? hit.brand ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      await dataSource().saveBankPromo(letters.map((l) => (l === hit ? { ...l, category: cat as BankPromoLetter["category"], brand } : l)));
+      invalidate("bankpromo");
+      await dataSource().audit({ nik: s.nik, action: "move.bankpromo", detail: `${hit.id} → ${cat}${brand ? ` (${brand})` : ""}` }).catch(() => {});
+      return NextResponse.json({ message: `${hit.title} dipindah ke Promo ${cat === "bank" ? "Bank" : cat === "android" ? "Android" : "Apple"}` });
+    }
 
     if (typeof b.restore === "string") {
       const old = letters.find((l) => l.id === b.restore && l.deletedAt);
@@ -62,7 +75,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   return handle(async () => {
     assertSameOrigin(req);
-    const s = await requireAdmin();
+    const s = await requireOwner();
     const id = new URL(req.url).searchParams.get("id") ?? "";
     const { letters } = await dataSource().getBankPromo();
     const hit = letters.find((l) => l.id === id && !l.deletedAt);
