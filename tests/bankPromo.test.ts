@@ -44,3 +44,13 @@ test("tierFor picks the tier of an amount", () => {
   assert.equal(tierFor(t, 6_000_000)?.value, 300_000);
   assert.equal(tierFor(t, 30_000_000)?.value, 1_500_000);
 });
+
+import { guessCategory, brandIn } from "../lib/domain/bankPromo";
+
+test("guessCategory: brand letters go to Android / Apple, general letters to Bank", () => {
+  assert.equal(guessCategory("NPI Oppo Find X10", []), "android");
+  assert.equal(guessCategory("Merry Deals Happy New Year", [{ products: "Semua produk (Android & Apple)" }, { products: "Apple only" }]), "bank");
+  assert.equal(guessCategory("Launching iPhone 18", []), "apple");
+  assert.equal(guessCategory("Promo Desember", [{ products: "Galaxy S26 Series" }]), "android");
+  assert.equal(brandIn("Galaxy S26"), "Samsung");
+});
