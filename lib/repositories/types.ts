@@ -167,6 +167,21 @@ export interface DataSource {
   getBankPromo(): Promise<BankPromo>;
   /** Replaces all stored program letters. */
   saveBankPromo(letters: BankPromoLetter[]): Promise<void>;
+
+  /** Master tab "Raw Promo": the last uploaded program letter (raw cells) + its promo in the template layout. */
+  getRawPromo(): Promise<RawPromo>;
+  /** Clears the tab, then writes the new raw file and template rows. */
+  saveRawPromo(input: RawPromo): Promise<void>;
+}
+
+export interface RawPromo {
+  /** File name of the upload. */
+  source: string;
+  /** Template rows (no header), columns = TEMPLATE_HEADER. */
+  template: unknown[][];
+  terms: string[];
+  /** Raw cells of the uploaded file (per sheet: a "### name" row then its rows). */
+  raw: unknown[][];
 }
 
 export interface HistoryInput {
