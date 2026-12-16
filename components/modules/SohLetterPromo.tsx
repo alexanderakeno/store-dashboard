@@ -13,11 +13,15 @@ const Head = ({ title, sub, cls }: { title: string; sub?: string; cls: string })
   </div>
 );
 
-function Line({ it, value }: { it: BankPromoItem; value: number }) {
+/** "Permata Air Asia Card" under provider "Permata" → "Air Asia Card" (no repeated bank name). */
+const nameOnly = (it: BankPromoItem) => (it.name.toLowerCase().startsWith(it.provider.toLowerCase()) ? it.name.slice(it.provider.length).trim() : it.name);
+
+function Line({ it, value, from = "" }: { it: BankPromoItem; value: number; from?: string }) {
   return (
     <div className="flex items-start justify-between gap-3 border-t border-slate-900/5 py-2 first:border-t-0 dark:border-white/5">
       <div className="min-w-0 text-sm">
-        <b>{it.provider}</b> <span className="text-xs text-slate-500">{it.name}</span>
+        <b>{it.provider}</b> <span className="text-xs text-slate-500">{nameOnly(it)}</span>
+        {from && <span className="block text-[11px] text-slate-400">{from}</span>}
         {(it.codes.length > 0 || it.tenor) && (
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {it.codes.map((c) => <Code key={c} code={c} />)}
@@ -50,6 +54,8 @@ export function SohLetterPromo({ letters, apple, brand, model, price }: { letter
   if (!letters.length || !price) return null;
   const r = sohLetterPromo(letters, { apple, brand, model }, price);
   const noCombine = r.brand.some((b) => b.letter.noCombine);
+  // every bank letter in ONE list, biggest discount first (program name shown small when there are several)
+  const bankRows = r.bank.flatMap(({ letter, rows }) => rows.map((x) => ({ ...x, from: letter.title }))).sort((a, b) => b.value - a.value || a.it.provider.localeCompare(b.it.provider));
   return (
     <div className="mt-3 space-y-3">
       {r.brand.map(({ letter, items }) => {
@@ -67,22 +73,18 @@ export function SohLetterPromo({ letters, apple, brand, model, price }: { letter
           <b>Pilih salah satu:</b> promo brand di atas tidak bisa digabung dengan promo bank lain.
         </p>
       )}
-      {r.bank.map(({ letter, rows }) => {
-        const shown = allBank ? rows : rows.slice(0, 4);
-        const best = rows[0];
-        return (
-          <div key={letter.id} className="rounded-2xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
-            <Head title={noCombine ? "Atau promo bank" : "Promo bank"} sub={letter.title} cls="text-blue-800 dark:text-blue-300" />
-            {shown.map(({ it, value }) => <Line key={it.id} it={it} value={value} />)}
-            {rows.length > 4 && (
-              <button type="button" className="mt-1 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={() => setAllBank((x) => !x)}>
-                {allBank ? "Tampilkan lebih sedikit" : `Lihat semua ${rows.length} promo bank`}
-              </button>
-            )}
-            {best.value > 0 && <Nett label={`Setelah potongan terbesar (${best.it.provider})`} price={price - best.value} />}
-          </div>
-        );
-      })}
+      {bankRows.length > 0 && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
+          <Head title={noCombine ? "Atau promo bank" : "Promo bank"} sub={`${bankRows.length} promo`} cls="text-blue-800 dark:text-blue-300" />
+          {(allBank ? bankRows : bankRows.slice(0, 4)).map(({ it, value, from }) => <Line key={`${from}-${it.id}`} it={it} value={value} from={r.bank.length > 1 ? from : ""} />)}
+          {bankRows.length > 4 && (
+            <button type="button" className="mt-1 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={() => setAllBank((x) => !x)}>
+              {allBank ? "Tampilkan lebih sedikit" : `Lihat semua ${bankRows.length} promo bank`}
+            </button>
+          )}
+          {bankRows[0].value > 0 && <Nett label={`Setelah potongan terbesar (${bankRows[0].it.provider})`} price={price - bankRows[0].value} />}
+        </div>
+      )}
       {r.bnpl.length > 0 && (
         <details className="group rounded-2xl border border-violet-200 bg-violet-50 p-3 dark:border-violet-900/50 dark:bg-violet-950/30">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
