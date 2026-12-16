@@ -71,13 +71,13 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
           {data.letters.length > 0 && (
             <ul className="mt-4 divide-y divide-slate-200 text-sm dark:divide-slate-700">
               {data.letters.map((l) => (
-                <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+                <li key={l.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
                   <span className="min-w-0">
                     <b>{l.title}</b>{letterBrand(l) && letterCategory(l) !== "bank" ? <span className="text-xs text-slate-500"> · {letterBrand(l)}</span> : null}
                     {!shown.has(l.id) ? <span className="text-slate-400"> (sudah berakhir)</span> : null}
                     <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo{l.ranges[0] ? ` · ${dateShort(l.ranges[0].from)} – ${dateShort(l.ranges[l.ranges.length - 1].to)}` : ""}{l.updatedAt ? ` · diimport ${timeAgo(Date.parse(l.updatedAt))}` : ""}</span>
                   </span>
-                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-3"><MoveLetter id={l.id} category={letterCategory(l)} brand={letterCategory(l) === "bank" ? "" : letterBrand(l)} /><LetterExcel letter={{ title: l.title, category: letterCategory(l), brand: l.brand ?? "", terms: l.terms, items: l.items }} /><DeleteLetter id={l.id} title={l.title} /></span>
+                  <span className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end"><MoveLetter id={l.id} category={letterCategory(l)} brand={letterCategory(l) === "bank" ? "" : letterBrand(l)} /><LetterExcel letter={{ title: l.title, category: letterCategory(l), brand: l.brand ?? "", terms: l.terms, items: l.items }} /><DeleteLetter id={l.id} title={l.title} /></span>
                 </li>
               ))}
             </ul>
@@ -87,7 +87,7 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
               <summary className="cursor-pointer font-bold">Cadangan: promo yang dihapus / diganti ({data.trash!.length})</summary>
               <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-700">
                 {data.trash!.map((l) => (
-                  <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+                  <li key={l.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
                     <span className="min-w-0">
                       <b>{l.title}</b> <span className="sd-chip">{CAT[letterCategory(l)]}</span>
                       <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo · dihapus/diganti {timeAgo(Date.parse(String(l.deletedAt)))}</span>
