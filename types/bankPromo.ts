@@ -35,10 +35,17 @@ export interface BankPromoItem {
   notes: string[];
 }
 
+/** Where a program letter is shown in the Promo menu. */
+export type PromoCategory = "bank" | "apple" | "android";
+
 /** One imported program letter (PDF / Excel). Several letters can run at the same time. */
 export interface BankPromoLetter {
   id: string;
   title: string;
+  /** Bank = general card / BNPL promo (all products); apple / android = letter for one brand / product. Old letters: absent = guessed. */
+  category?: PromoCategory;
+  /** Brand of an apple / android letter ("Oppo", "Samsung", "Apple"). */
+  brand?: string;
   /** File name it was read from. */
   source: string;
   /** Period of the whole letter (each item has its own too). */

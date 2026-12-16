@@ -1,46 +1,88 @@
-import { EmptyBlock, PageIntro, Panel } from "@/components/kit";
-import { PageStatus } from "@/components/layout/PageStatus";
-import { monthLabel } from "@/lib/format";
-import { loadPage, type SearchParams } from "@/lib/page";
-import { withQuery } from "@/lib/qs";
 import Link from "next/link";
+import { EmptyBlock, PageIntro, Panel } from "@/components/kit";
+import { RetryButton } from "@/components/kit/RetryButton";
+import { BankPromoForm, DeleteLetter } from "@/components/modules/BankPromoForm";
+import { PromoHub, type HubLetter, type HubLink } from "@/components/modules/PromoHub";
+import { appConfig } from "@/config/app";
+import { requireSession } from "@/lib/auth/session";
+import { getBankPromo } from "@/lib/bankPromo";
+import { itemState, letterBrand, letterCategory } from "@/lib/domain/bankPromo";
+import { todayIn } from "@/lib/domain/period";
+import { promoState } from "@/lib/domain/samsungPromo";
+import { dateShort, timeAgo } from "@/lib/format";
+import type { SearchParams } from "@/lib/page";
+import { getSamsungPromo } from "@/lib/samsungPromo";
+import type { BankPromo, BankPromoItem, PromoCategory } from "@/types/bankPromo";
+
+const order = (it: BankPromoItem, today: string) => (itemState(it, today) === "aktif" ? 0 : 1);
+const CAT: Record<PromoCategory, string> = { bank: "Bank", android: "Android", apple: "Apple" };
 
 export default async function PromoPage({ searchParams }: { searchParams: SearchParams }) {
-  const p = await loadPage(searchParams);
-  if (p.state !== "ok") return <PageStatus title="Promo per Brand" p={p} />;
-  const promo = p.snap.extras.promo ?? [];
-  const q = (p.q.q ?? "").toLowerCase();
-  const brand = p.q.brand ?? "";
-  const shown = promo
-    .filter((b) => !brand || b.brand === brand)
-    .map((b) => ({ ...b, items: b.items.filter((i) => !q || `${b.brand} ${i.promo} ${i.note}`.toLowerCase().includes(q)) }))
-    .filter((b) => b.items.length);
+  const session = await requireSession();
+  const q = await searchParams;
+  const isAdmin = session.role === "admin";
+  const today = todayIn(appConfig().timeZone);
+  let data: BankPromo;
+  try {
+    data = await getBankPromo();
+  } catch (e) {
+    return (
+      <div className="sd-content">
+        <PageIntro title="Promo" />
+        <Panel>
+          <div className="space-y-3" role="alert">
+            <EmptyBlock title="Promo gagal dimuat" need={false}>Google Sheet (tab APP_BankPromo) tidak bisa dibaca saat ini: {(e as Error).message}</EmptyBlock>
+            <div className="flex justify-center"><RetryButton /></div>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
+  const samsung = await getSamsungPromo().catch(() => null);
+  const running = (samsung?.programs ?? []).filter((x) => promoState(x.ranges, today) === "aktif").length;
+
+  // expired lines are not shown; a letter with nothing left disappears
+  const letters: HubLetter[] = data.letters
+    .map((l) => ({
+      id: l.id, title: l.title, ranges: l.ranges, terms: l.terms,
+      category: letterCategory(l), brand: letterCategory(l) === "bank" ? "" : letterBrand(l),
+      items: l.items.filter((it) => itemState(it, today) !== "selesai").sort((x, y) => order(x, today) - order(y, today)),
+    }))
+    .filter((l) => l.items.length);
+  const links: HubLink[] = [
+    ...(samsung ? [{ href: "/promo-samsung", label: "Promo Samsung", sub: `${running} program berjalan`, category: "android" as const }] : []),
+    { href: "/promo-pwp", label: "Promo PWP", sub: "Paket pembelian aksesoris" },
+    { href: "/promo-booster", label: "Promo Booster", sub: "Tambahan di atas promo dasar" },
+    { href: "/promo-po", label: "Promo PO", sub: "Pre-order produk baru" },
+  ];
+  const c = String(q.c ?? "");
+  const initial = c === "bank" || c === "android" || c === "apple" ? c : null;
+  const shown = new Set(letters.map((l) => l.id));
+
   return (
     <div className="sd-content">
-      <PageIntro title="Promo per Brand" desc={`Promo aktif per brand · sumber: tab Rekap Promo (${monthLabel(p.month)}).`} />
-      {!promo.length ? (
-        <EmptyBlock title="Tab Rekap Promo tidak ditemukan / kosong">Tambahkan tab &quot;Rekap Promo&quot; (nama brand di atas pasangan kolom Promo | Keterangan) di file bulanan.</EmptyBlock>
-      ) : (
-        <>
-          <section className="sd-panel flex flex-wrap gap-2 p-3">
-            <Link href={withQuery("/promo", p.q, { brand: null })} className="sd-pill !py-1.5 text-sm" aria-current={!brand ? "true" : undefined}>Semua ({promo.reduce((a, b) => a + b.items.length, 0)})</Link>
-            {promo.map((b) => <Link key={b.brand} href={withQuery("/promo", p.q, { brand: b.brand })} className="sd-pill !py-1.5 text-sm" aria-current={brand === b.brand ? "true" : undefined}>{b.brand} ({b.items.length})</Link>)}
-          </section>
-          <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
-            {shown.map((b) => (
-              <Panel key={b.brand} title={b.brand}>
-                <ul className="divide-y divide-slate-200 dark:divide-slate-700">
-                  {b.items.map((i, k) => (
-                    <li key={k} className="py-2.5">
-                      <p className="text-sm font-bold text-slate-950">{i.promo}</p>
-                      {i.note && <p className="text-sm text-slate-500">{i.note}</p>}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            ))}
-          </div>
-        </>
+      <PageIntro title="Promo" desc="Klik kategori promo, pilih program, lalu klik bank / BNPL untuk detailnya. Promo yang lewat periodenya otomatis hilang." />
+      <PromoHub letters={letters} links={links} today={today} initial={initial} />
+
+      {isAdmin && (
+        <Panel title="Upload program letter" desc="Satu tempat untuk semua program letter. Excel Promo Samsung & Promo PWP tetap lewat menu Upload.">
+          <BankPromoForm />
+          {data.letters.length > 0 && (
+            <ul className="mt-4 divide-y divide-slate-200 text-sm dark:divide-slate-700">
+              {data.letters.map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <b>{l.title}</b> <span className="sd-chip">{CAT[letterCategory(l)]}{letterBrand(l) && letterCategory(l) !== "bank" ? ` · ${letterBrand(l)}` : ""}</span>
+                    {!shown.has(l.id) ? <span className="text-slate-400"> (sudah berakhir)</span> : null}
+                    <span className="block text-xs text-slate-500">{l.source} · {l.items.length} promo{l.ranges[0] ? ` · ${dateShort(l.ranges[0].from)} – ${dateShort(l.ranges[l.ranges.length - 1].to)}` : ""}{l.updatedAt ? ` · diimport ${timeAgo(Date.parse(l.updatedAt))}` : ""}</span>
+                  </span>
+                  <DeleteLetter id={l.id} title={l.title} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-slate-500">Import Excel Promo Samsung / PWP: <Link href="/upload" className="font-semibold text-blue-600">menu Upload</Link>.</p>
+        </Panel>
       )}
     </div>
   );
