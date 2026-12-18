@@ -51,6 +51,7 @@ export const MASTER_TABS = {
   stokanLog: { name: "APP_StokanLog", header: ["session", "id", "ts", "nik", "name", "article", "code", "kind", "value", "phase"] },
   samsungPromo: { name: "APP_SamsungPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
   pwpPromo: { name: "APP_PwpPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
+  aiCache: { name: "APP_AiCache", header: ["key", "data", "updatedAt"] },
   bankPromo: { name: "APP_BankPromo", header: ["id", "data", "source", "updatedAt", "updatedBy"] },
 } as const;
 
@@ -533,6 +534,35 @@ export class SheetsSource implements DataSource {
       ...p.sheets.map((x) => row("sheet", x)),
     ]);
   }
+  async getAiCache(keys: string[]): Promise<Record<string, unknown>> {
+    const want = new Set(keys);
+    const out: Record<string, unknown> = {};
+    for (const r of await this.rows("aiCache")) {
+      const k = normalizeText(r.key);
+      if (!want.has(k)) continue;
+      try {
+        out[k] = JSON.parse(String(r.data));
+      } catch {
+        // broken row: read again by AI
+      }
+    }
+    return out;
+  }
+
+  async putAiCache(entries: Record<string, unknown>): Promise<void> {
+    const now = new Date().toISOString();
+    const fresh = Object.entries(entries)
+      .map(([k, v]) => [k, JSON.stringify(v), now])
+      .filter((r) => r[1].length < 49_000);
+    if (!fresh.length) return;
+    const keys = new Set(fresh.map((r) => r[0]));
+    const old = (await this.rows("aiCache"))
+      .filter((r) => !keys.has(normalizeText(r.key)))
+      .map((r) => [normalizeText(r.key), String(r.data), normalizeText(r.updatedAt)]);
+    // newest first, capped so the tab stays small
+    await this.rewrite("aiCache", [...fresh, ...old].slice(0, 600));
+  }
+
   /** One row per program (the program as JSON in `data`) plus a meta row. */
   async getPwpPromo(): Promise<PwpPromo | null> {
     const rows = await this.rows("pwpPromo");

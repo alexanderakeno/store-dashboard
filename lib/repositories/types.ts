@@ -157,6 +157,10 @@ export interface DataSource {
   getSamsungPromo(): Promise<SamsungPromo | null>;
   /** Replaces the stored Samsung promo. */
   saveSamsungPromo(promo: Omit<SamsungPromo, "updatedAt" | "updatedBy">, by: string): Promise<void>;
+  /** What the AI read per promo picture (key = hash of the picture), shared by every device. */
+  getAiCache(keys: string[]): Promise<Record<string, unknown>>;
+  /** Adds / replaces AI results; only the newest few hundred are kept. */
+  putAiCache(entries: Record<string, unknown>): Promise<void>;
 
   /** Latest imported PWP promo workbook, all brands (null = never imported). */
   getPwpPromo(): Promise<PwpPromo | null>;
