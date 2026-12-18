@@ -1,5 +1,5 @@
 import type { ISODate } from "@/types/domain";
-import type { BankPromoItem, BankPromoLetter, BankTier, PromoCategory } from "@/types/bankPromo";
+import type { BankPromoItem, BankPromoLetter, BankTier, PoDate, PoInfo, PoRow, PromoCategory } from "@/types/bankPromo";
 import type { PromoRange } from "@/types/samsungPromo";
 import { promoState, type PromoState } from "./samsungPromo";
 
@@ -90,7 +90,33 @@ export function cleanLetter(raw: unknown, source: string): Omit<BankPromoLetter,
     ranges: letterRanges.length ? letterRanges : [...new Map(items.flatMap((it) => it.ranges).map((r) => [`${r.from}|${r.to}`, r])).values()],
     terms: arr(b.terms, 40).map((t) => str(t, 500)).filter(Boolean),
     items,
+    ...(cleanPo(b.po) ? { po: cleanPo(b.po)! } : {}),
   };
+}
+
+const isoDay = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : "");
+/** PO table from the AI / browser: dates + rows, null when there is nothing usable. */
+export function cleanPo(v: unknown): PoInfo | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const dates: PoDate[] = arr(o.dates, 6).flatMap((x) => {
+    const d = (x ?? {}) as Record<string, unknown>;
+    const from = isoDay(d.from);
+    const to = isoDay(d.to) || from;
+    const label = str(d.label, 30);
+    return label && from ? [{ label, from, to: to < from ? from : to }] : [];
+  });
+  const rows: PoRow[] = arr(o.rows, 60).flatMap((x) => {
+    const r = (x ?? {}) as Record<string, unknown>;
+    const model = str(r.model, 80);
+    const variant = str(r.variant, 40);
+    const price = money(r.price) ?? 0;
+    if (!model) return [];
+    const map = money(r.map);
+    const colors = str(r.colors, 120);
+    return [{ model, variant, price, ...(map ? { map } : {}), ...(colors ? { colors } : {}) }];
+  });
+  return dates.length || rows.length ? { dates, rows } : null;
 }
 
 /** End of the range running today (or the next one); null when none. */
