@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balanceBrands, parseSoPic, picGroups, resolvePics } from "../lib/domain/soPic";
+import { addNewBrands, balanceBrands, parseSoPic, picGroups, resolvePics } from "../lib/domain/soPic";
 import type { SoBrand } from "../lib/domain/soForm";
 
 const B = (brand: string, articles: number, qty: number, pic = ""): SoBrand => ({ brand, articles, qty, pic });
@@ -30,4 +30,17 @@ test("SO PIC: saved choices stay, new brands / removed PIC go to the lightest PI
 test("SO PIC: stored JSON is cleaned (unknown PIC dropped, names trimmed, duplicates removed)", () => {
   assert.deepEqual(parseSoPic('{"staff":[" Adi  Rizki ","Adi Rizki","Imam"],"brands":{"uniq":"Adi Rizki","kora":"Nobody"}}'), { staff: ["Adi Rizki", "Imam"], brands: { UNIQ: "Adi Rizki" } });
   assert.deepEqual(parseSoPic("not json"), { staff: [], brands: {} });
+});
+
+test("brand baru masuk ke PIC dengan qty paling sedikit, brand lama tidak pindah", () => {
+  const b = (brand: string, qty: number, articles = 1) => ({ brand, pic: "", qty, articles });
+  const brands = [b("UNIQ", 100), b("ANKER", 30), b("NEWA", 5), b("NEWB", 20)];
+  const cfg = { staff: ["Adi", "Imam"], brands: { UNIQ: "Adi", ANKER: "Imam" } };
+  const r = resolvePics(brands, cfg);
+  assert.equal(r.UNIQ, "Adi");
+  assert.equal(r.ANKER, "Imam");
+  // smallest new brand first: NEWA (5) → Imam (30), then NEWB (20) → Imam (35 < 100)
+  assert.equal(r.NEWA, "Imam");
+  assert.equal(r.NEWB, "Imam");
+  assert.deepEqual(addNewBrands(brands, cfg.staff, cfg.brands), { NEWA: "Imam", NEWB: "Imam" });
 });
