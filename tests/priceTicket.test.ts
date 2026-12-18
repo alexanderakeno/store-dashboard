@@ -53,7 +53,7 @@ test("splitPrice", () => {
 });
 
 test("templates: slots inside the frame, glyphs for every digit", () => {
-  assert.equal(TICKET_TEMPLATES.filter((t) => t.brand === "Xiaomi").length, 27);
+  assert.equal(TICKET_TEMPLATES.filter((t) => t.brand === "Xiaomi").length, 29);
   assert.equal(new Set(TICKET_TEMPLATES.map((t) => t.id)).size, TICKET_TEMPLATES.length);
   for (const t of [...TICKET_TEMPLATES, ...APPLE_TEMPLATES]) {
     // a design without a price (e.g. "Coming Soon") is printed as it is and says so in its note
