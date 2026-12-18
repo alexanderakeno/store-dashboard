@@ -35,6 +35,10 @@ export function activeLetters(letters: BankPromoLetter[], today: ISODate): Shown
     .filter((l) => l.items.length);
 }
 
+/** Lower case words only, with the usual short forms spelled out ("AW" → "apple watch", "AirPod" → "airpods"). */
+const norm = (s: string) =>
+  s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\baw\b/g, "apple watch").replace(/\bairpod\b/g, "airpods").replace(/\s+/g, " ").trim();
+
 const APPLE_WORD = /\b(apple|iphone|ipad|mac|macbook|imac|airpods|watch)\b/;
 const NOISE = /\b(series|only|all|user|digiplus|digimap|produk|product|products|termasuk|untuk|seluruh)\b/g;
 
@@ -50,14 +54,16 @@ export function productOk(products: string, p: { apple: boolean; brand: string; 
   if (/apple only|hanya apple|^produk apple/.test(t)) return p.apple;
   if (/apple/.test(t) && /android/.test(t)) return true;
   if (/\bandroid\b/.test(t) && !APPLE_WORD.test(t)) return !p.apple;
-  const hay = ` ${`${p.brand} ${p.model}`.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
-  const phrases = t.split(/,|&|\/|\bdan\b|\+/).map((s) => s.replace(NOISE, " ").replace(/[^a-z0-9 ]+/g, " ").trim()).filter(Boolean);
+  const hay = ` ${norm(`${p.brand} ${p.model}`)} `;
+  const phrases = t.split(/,|&|\/|\bdan\b|\+/).map((s) => norm(s.replace(NOISE, " "))).filter(Boolean);
+  // "S12" = "Series 12" = "12"; "AW" = "Apple Watch"
+  const has = (w: string) => hay.includes(` ${w} `) || (/^s\d+$/.test(w) && hay.includes(` ${w.slice(1)} `)) || (/^\d+$/.test(w) && hay.includes(` s${w} `));
   if (!phrases.length) return true;
   const lead = phrases[0].split(" ")[0];
   const hit = phrases.some((ph, i) => {
     const words = ph.split(" ").filter(Boolean);
     const full = i > 0 && words[0] !== lead ? [lead, ...words] : words; // "16" after "iphone 15" = "iphone 16"
-    return full.every((w) => hay.includes(` ${w} `));
+    return full.every(has);
   });
   if (hit) return true;
   // only a brand / product family named ("Oppo", "iPhone") → that family
