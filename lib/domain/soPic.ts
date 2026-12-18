@@ -97,7 +97,30 @@ export function resolvePics(brands: SoBrand[], cfg: SoPicConfig | null | undefin
   const staff = new Set(cfg.staff);
   const fixed: Record<string, string> = {};
   for (const [k, v] of Object.entries(cfg.brands)) if (staff.has(v)) fixed[k] = v;
-  return balanceBrands(brands, cfg.staff, fixed);
+  // nothing saved yet: an even split of everything
+  if (!Object.keys(fixed).length) return balanceBrands(brands, cfg.staff, fixed);
+  return { ...fixed, ...addNewBrands(brands, cfg.staff, fixed) };
+}
+
+/**
+ * New brands (in stock, no PIC yet): each goes to the PIC with the FEWEST pcs to count at that moment —
+ * smallest new brand first, so the PIC loads stay close. Saved brands never move.
+ */
+export function addNewBrands(brands: SoBrand[], staff: string[], fixed: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!staff.length) return out;
+  const qty = new Map(staff.map((s) => [s, 0]));
+  for (const b of brands) {
+    const p = fixed[brandKey(b.brand)];
+    if (p && qty.has(p)) qty.set(p, qty.get(p)! + b.qty);
+  }
+  const fresh = brands.filter((b) => !fixed[brandKey(b.brand)] || !qty.has(fixed[brandKey(b.brand)])).sort((a, b) => a.qty - b.qty || a.articles - b.articles || a.brand.localeCompare(b.brand));
+  for (const b of fresh) {
+    const s = staff.reduce((m, x) => (qty.get(x)! < qty.get(m)! ? x : m), staff[0]);
+    out[brandKey(b.brand)] = s;
+    qty.set(s, qty.get(s)! + b.qty);
+  }
+  return out;
 }
 
 export interface SoPicGroup {
