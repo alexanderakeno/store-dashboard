@@ -38,6 +38,31 @@ export interface BankPromoItem {
 /** Where a program letter is shown in the Promo menu. */
 export type PromoCategory = "bank" | "apple" | "android" | "po";
 
+/** A date of a PO program ("PO", "Pick up", "MAP Poin"). */
+export interface PoDate {
+  label: string;
+  from: string;
+  to: string;
+}
+
+/** One variant of a PO program: price (fallback when the price list has no row) and its MAP Poin. */
+export interface PoRow {
+  /** "Oppo Reno 17F 5G" */
+  model: string;
+  /** "8/128GB" */
+  variant: string;
+  /** "Blue · Brown" */
+  colors?: string;
+  price: number;
+  map?: number;
+}
+
+/** Table of a PO program (shown instead of the bank / BNPL bubbles). */
+export interface PoInfo {
+  dates: PoDate[];
+  rows: PoRow[];
+}
+
 /** One imported program letter (PDF / Excel). Several letters can run at the same time. */
 export interface BankPromoLetter {
   id: string;
@@ -53,6 +78,8 @@ export interface BankPromoLetter {
   /** General terms & conditions (numbered list of the letter). */
   terms: string[];
   items: BankPromoItem[];
+  /** PO program: dates and per-variant prices / MAP Poin (items = the benefits). */
+  po?: PoInfo;
   updatedAt: string;
   updatedBy: string;
   /** Set when the letter was deleted or replaced by a newer upload: kept as a backup that can be restored. */
