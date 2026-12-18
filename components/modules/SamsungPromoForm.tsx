@@ -1,12 +1,26 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, RotateCcw, Upload } from "lucide-react";
 import { parseSamsungPromo, type SheetGrid } from "@/lib/parsers/samsungPromo";
 import { assembleSamsungPptx, cleanAiSection, pptxSections, pptxSlides, type AiSection, type ZipLike } from "@/lib/parsers/samsungPptx";
 import { loadSheetJS } from "./ImportRawForm";
 import { loadPdfJs } from "./pdfText";
 import { postJson } from "./postJson";
+import { samsungPromoGrids } from "@/lib/domain/samsungPromoExcel";
+
+type XlsxWrite = { utils: { aoa_to_sheet: (r: unknown[][]) => unknown; book_new: () => unknown; book_append_sheet: (b: unknown, s: unknown, n: string) => void }; writeFile: (b: unknown, n: string) => void };
+
+/** The read promo as an Excel file in the importer's format: check / fix it, then upload the .xlsx. */
+async function downloadExcel(p: Parsed) {
+  const X = (await loadSheetJS()) as unknown as XlsxWrite;
+  const wb = X.utils.book_new();
+  const title = String((p as { title?: string }).title || p.source.replace(/\.\w+$/, "") || "List Promo Samsung");
+  const promo = { ...(p as unknown as Parameters<typeof samsungPromoGrids>[0]), title };
+  for (const g of samsungPromoGrids(promo)) X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(g.rows), g.name);
+  const year = /\b20\d{2}\b/.test(title) ? "" : ` ${new Date().getFullYear()}`;
+  X.writeFile(wb, `${title.replace(/[\\/:*?"<>|]/g, " ")}${year}.xlsx`);
+}
 
 type Parsed = Pick<ReturnType<typeof parseSamsungPromo>, "warnings"> & {
   source: string;
@@ -66,6 +80,22 @@ const cacheSet = (k: string, v: unknown) => {
     // storage full / blocked: just don't cache
   }
 };
+
+/** Shared cache on the server (tab APP_AiCache): the same picture read on another device / earlier. */
+async function serverGet(keys: string[]): Promise<Record<string, unknown>> {
+  if (!keys.length) return {};
+  try {
+    const r = await postJson("/api/samsung-promo/cache", { get: keys });
+    return r.ok ? ((await r.json()).data ?? {}) : {};
+  } catch {
+    return {};
+  }
+}
+async function serverPut(entries: Record<string, unknown>): Promise<void> {
+  const list = Object.entries(entries);
+  for (let i = 0; i < list.length; i += 50)
+    await postJson("/api/samsung-promo/cache", { put: Object.fromEntries(list.slice(i, i + 50)) }).catch(() => undefined);
+}
 
 async function askSection(images: string[], title: string, cover: string, context: string): Promise<unknown> {
   const r = await postJson("/api/samsung-promo/extract", { images, title, cover, context });
@@ -179,7 +209,7 @@ async function readDeck(f: File, cover: string, sections: ReturnType<typeof pptx
       merged.pairs.push(...c.pairs);
     };
     const readPic = async (path: string) => {
-      const pic = await jpegOf(path);
+      const pic = pics.get(path) ?? null;
       if (pic) {
         const key = picKey(pic);
         const cached = cacheGet(key);
@@ -199,6 +229,7 @@ async function readDeck(f: File, cover: string, sections: ReturnType<typeof pptx
             });
             add(data);
             cacheSet(key, data);
+            push[key] = data;
             break;
           } catch (e) {
             const msg = (e as Error).message;
@@ -222,8 +253,32 @@ async function readDeck(f: File, cover: string, sections: ReturnType<typeof pptx
     await Promise.all(rest.map(readPic));
     results[si] = merged;
   };
-  progress(`AI membaca ${total} gambar dari ${sections.length} bagian promo… (± ${Math.max(1, Math.ceil((total / CONCURRENCY) * 15 / 60))} menit)`);
+  // every picture first: what any device already read (shared cache) is never sent to the AI again
+  const pics = new Map<string, string | null>();
+  for (const s of sections)
+    for (const path of s.images) {
+      progress(`Menyiapkan gambar ${pics.size + 1}/${total}…`);
+      pics.set(path, await jpegOf(path));
+    }
+  const keys = [...new Set([...pics.values()].filter((x): x is string => !!x).map(picKey))];
+  const server = await serverGet(keys);
+  const push: Record<string, unknown> = {};
+  for (const k of keys) {
+    if (server[k] != null) {
+      if (cacheGet(k) == null) cacheSet(k, server[k]);
+    } else {
+      const local = cacheGet(k);
+      if (local != null) push[k] = local;
+    }
+  }
+  const todo = keys.filter((k) => cacheGet(k) == null).length;
+  progress(todo ? `AI membaca ${todo} gambar baru (${keys.length - todo} sudah pernah terbaca)… (± ${Math.max(1, Math.ceil((todo / CONCURRENCY) * 15 / 60))} menit)` : "Semua gambar sudah pernah terbaca — menyusun promo…");
   await Promise.all(sections.map((_, si) => one(si)));
+  // one write at the end (parallel writes to the sheet would overwrite each other)
+  if (Object.keys(push).length) {
+    progress("Menyimpan hasil baca AI ke cache bersama…");
+    await serverPut(push);
+  }
   const title = f.name.replace(/\.(pptx|pdf)$/i, "");
   const r = assembleSamsungPptx(results.filter(Boolean), { title, source: f.name, cover, year });
   if (!r.programs.length && !r.articles.length) throw new Error(failed[0] ?? "AI tidak menemukan tabel promo di file ini.");
@@ -242,7 +297,9 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [step, setStep] = useState("");
 
+  const last = useRef<File | null>(null);
   const pick = async (f: File | undefined) => {
+    last.current = f ?? null;
     setParsed(null);
     setMsg(null);
     if (!f) return;
@@ -311,6 +368,9 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
           <p className="flex items-center gap-2 font-bold"><CheckCircle2 className="size-4 text-emerald-600" /> {parsed.source}</p>
           <p className="mt-1 text-slate-600">{parsed.programs.length} program di List Promo · {parsed.articles.length} artikel promo · {parsed.pairs.length} barang pasangan PWP · {parsed.sheets.length} sheet detail</p>
           {/\.(pptx|pdf)$/i.test(parsed.source) && <p className="mt-1 text-xs text-slate-500">Dibaca AI dari gambar: cek beberapa kode & nilai di halaman Promo Samsung setelah disimpan.</p>}
+          {/\.(pptx|pdf)$/i.test(parsed.source) && (
+            <button type="button" className="sd-btn mt-2 !text-xs" onClick={() => void downloadExcel(parsed)}><Download className="size-3.5" /> Unduh Excel hasil baca (cek / edit, lalu upload .xlsx-nya)</button>
+          )}
           {parsed.warnings.length > 0 && (
             <ul className="mt-2 space-y-1">
               {parsed.warnings.map((w) => <li key={w} className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{w}</li>)}
@@ -322,7 +382,8 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
       {parsed && failedPics > 0 && (
         <div className="alert warn small">
           <b>{failedPics} gambar gagal dibaca</b> — kalau disimpan sekarang, promo di bagian itu hilang dari SOH & Price List. Upload ulang file yang sama
-          (nanti / setelah kuota AI pulih): gambar yang sudah terbaca tidak dibaca ulang, hanya yang gagal.
+          (nanti / setelah kuota AI pulih): gambar yang sudah terbaca (di perangkat mana pun) tidak dibaca ulang, hanya yang gagal.
+          <button type="button" className="sd-btn mt-2 w-full justify-center" disabled={busy} onClick={() => void pick(last.current ?? undefined)}><RotateCcw className="size-4" /> Baca ulang yang gagal sekarang</button>
           <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Tetap simpan walau belum lengkap</label>
         </div>
       )}
