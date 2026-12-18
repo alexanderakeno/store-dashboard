@@ -5,10 +5,12 @@ import { CalendarClock, ChevronLeft, ChevronRight, CreditCard, Laptop, Package, 
 import { PromoDetail } from "./PromoDetail";
 import { dateShort } from "@/lib/format";
 import type { ISODate } from "@/types/domain";
-import type { BankPromoItem, BankPromoLetter, PromoCategory } from "@/types/bankPromo";
+import type { BankPromoItem, BankPromoLetter, PoDate, PromoCategory } from "@/types/bankPromo";
+import type { PoRowView } from "@/lib/domain/poPromo";
+import { PoView } from "./PoView";
 
 /** A letter as the page sends it: only the lines that are still running (or about to start). */
-export type HubLetter = Pick<BankPromoLetter, "id" | "title" | "ranges" | "terms"> & { category: PromoCategory; brand: string; items: BankPromoItem[] };
+export type HubLetter = Pick<BankPromoLetter, "id" | "title" | "ranges" | "terms"> & { category: PromoCategory; brand: string; items: BankPromoItem[]; po?: { dates: PoDate[]; rows: PoRowView[] } };
 /** A bubble that opens another page (Promo Samsung, PWP, Booster, …). */
 export interface HubLink { href: string; label: string; sub?: string; category?: PromoCategory }
 
@@ -121,7 +123,8 @@ export function PromoHub({ letters, links, today, initial }: { letters: HubLette
         const bank = byProvider(letter.items.filter((it) => it.kind === "bank"));
         const bnpl = byProvider(letter.items.filter((it) => it.kind === "bnpl"));
         return (
-          <Popup title={letter.title} sub={period(letter)} onClose={close} onBack={() => setLetterId(null)}>
+          <Popup title={letter.title} sub={letter.po ? [letter.brand, "Pre-order"].filter(Boolean).join(" · ") : period(letter)} onClose={close} onBack={() => setLetterId(null)}>
+            {letter.po || letter.category === "po" ? <PoView letter={letter} today={today} /> : <>
             {bank.length > 0 && (
               <section className="mb-4">
                 <p className="sd-label">Kartu Kredit / Debit</p>
@@ -135,6 +138,7 @@ export function PromoHub({ letters, links, today, initial }: { letters: HubLette
               </section>
             )}
             {!bank.length && !bnpl.length && <p className="py-3 text-sm text-slate-500">Semua promo di program ini sudah berakhir.</p>}
+            </>}
             {letter.terms.length > 0 && (
               <details className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
                 <summary className="cursor-pointer font-bold">Syarat &amp; Ketentuan</summary>
