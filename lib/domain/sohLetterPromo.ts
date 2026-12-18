@@ -35,9 +35,11 @@ export function activeLetters(letters: BankPromoLetter[], today: ISODate): Shown
     .filter((l) => l.items.length);
 }
 
-/** Lower case words only, with the usual short forms spelled out ("AW" → "apple watch", "AirPod" → "airpods"). */
+/** Lower case words only, short forms spelled out ("AW" → "apple watch", "AirPod" → "airpods", "12th" → "12"). */
 const norm = (s: string) =>
-  s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\baw\b/g, "apple watch").replace(/\bairpod\b/g, "airpods").replace(/\s+/g, " ").trim();
+  s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(\d+)(st|nd|rd|th)\b/g, "$1").replace(/\b(gen|generation)\b/g, " ").replace(/\baw\b/g, "apple watch").replace(/\bairpod\b/g, "airpods").replace(/\s+/g, " ").trim();
+
+const FAMILY = /^(iphone|ipad|imac|macbook|mac|airpods|watch|galaxy|tab|buds|fold|flip|pad|reno|find|redmi|poco|mate|pura|nova)$/;
 
 const APPLE_WORD = /\b(apple|iphone|ipad|mac|macbook|imac|airpods|watch)\b/;
 const NOISE = /\b(series|only|all|user|digiplus|digimap|produk|product|products|termasuk|untuk|seluruh)\b/g;
@@ -63,7 +65,8 @@ export function productOk(products: string, p: { apple: boolean; brand: string; 
   const hit = phrases.some((ph, i) => {
     const words = ph.split(" ").filter(Boolean);
     const full = i > 0 && words[0] !== lead ? [lead, ...words] : words; // "16" after "iphone 15" = "iphone 16"
-    return full.every(has);
+    // a phrase that names its own product family ("AirPods 5" after "Apple Watch S12") stands on its own
+    return full.every(has) || (i > 0 && FAMILY.test(words[0]) && words.every(has));
   });
   if (hit) return true;
   // only a brand / product family named ("Oppo", "iPhone") → that family

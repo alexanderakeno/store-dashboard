@@ -68,3 +68,10 @@ test("Apple Watch S12 / Series 12 / AW names match each other", () => {
   assert.equal(productOk("Apple Watch S12", { apple: true, brand: "Apple", model: "Apple Watch SE 3" }), false);
   assert.equal(productOk("Galaxy S26 Series", { apple: false, brand: "Samsung", model: "Galaxy S26 Ultra" }), true);
 });
+
+test("price-list names with ordinals: \"Apple Watch 12th\" = S12", () => {
+  const w = { apple: true, brand: "Apple Watch", model: "Apple Watch 12th" };
+  assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", w), true);
+  assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", { apple: true, brand: "Apple Watch", model: "Apple Watch 11th" }), false);
+  assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", { apple: true, brand: "AirPods", model: "AirPods 5th Gen" }), true);
+});
