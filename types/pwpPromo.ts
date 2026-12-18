@@ -24,7 +24,12 @@ export interface PwpOffer {
   br: string;
   codes: string[];
   devices: number[];
+  /** Goes with every device of the program (then `devices` is empty: keeps big bundling sheets small). */
+  allDevices?: boolean;
 }
+
+/** Device indexes an offer goes with. */
+export const offerDevices = (o: Pick<PwpOffer, "devices" | "allDevices">, count: number): number[] => (o.allDevices ? Array.from({ length: count }, (_, i) => i) : o.devices);
 
 /** One sheet of the PWP workbook. */
 export interface PwpProgram {

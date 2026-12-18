@@ -81,3 +81,49 @@ test("pwp view: price list wins, models fold colours, days left, ending soon", (
   assert.deepEqual(endingSoon(promo, "2026-12-20").map((x) => [x.id, x.daysLeft]), [["redmi-pad-2-pro", 12]]);
   assert.deepEqual(endingSoon(promo, "2026-11-13"), []);
 });
+
+test("Bundling Digimap: dua daftar, sisi utama jadi device, case iPhone hanya untuk generasinya", () => {
+  const rows = [
+    ["Program Bundling Digimap"],
+    ["Effective date : 5 Dec - 13 January 2027"],
+    ["No.BR :  96848"],
+    ["ALL STORES DIGIMAP & DIGIPLUS"],
+    ["Article", "Desc", "Current Price", "Bundling with :", null, "Current Price", "Total Price", "Benefit Bundling for customer", "Bundling Price for Both Items", null],
+    [null, null, "Cash", "Article", "Desc", "Cash", "Cash", "Cash", "Cash", "No. BR"],
+    ["APPMG6J4ID/A", "IPHONE 17 256GB BLACK", 19999000, "APPMGEV4FE/A", "IPHONE 17 SI CASE NEON", 999000, null, 900000, null, "95963 V.1"],
+    ["APPMYE73ID/A", "iPhone 16 128GB Black", 18499000, "APPMA6A4FE/A", "IPHONE 16 CL CASE FAE", 199000, null, 100000, null, "96198 V.1"],
+    ["APPMYE93ID/A", "iPhone 16 128GB White", 18499000, null, null, null, null, null, null, null],
+    [null, null, null, "APPMXP63ID/A", "AIRPODS 4", 2249000, null, 300000, null, "97000 V.1"],
+  ];
+  const r = parsePwpPromo([{ name: "iPhone + Case", rows }], { title: "Bundling", year: 2026 });
+  assert.equal(r.programs.length, 1);
+  const p = r.programs[0];
+  assert.equal(p.brand, "Apple");
+  assert.deepEqual(p.ranges, [{ from: "2026-12-05", to: "2027-01-13" }]);
+  assert.equal(p.devices.length, 3);
+  const off = (d: string) => p.offers.find((o) => o.items[0].description === d)!;
+  assert.deepEqual(off("IPHONE 17 SI CASE NEON").devices, [0]);
+  assert.deepEqual(off("IPHONE 16 CL CASE FAE").devices, [1, 2]);
+  assert.equal(off("AIRPODS 4").allDevices, true);
+  assert.equal(off("AIRPODS 4").cashback, 300000);
+  assert.equal(off("IPHONE 17 SI CASE NEON").br, "95963 V.1");
+});
+
+test("Bundling Digimap: strap di kiri, Apple Watch di kanan → watch jadi device; further notice", () => {
+  const rows = [
+    ["Program Bundling AW & Strap"],
+    ["Effective date : 11 Nov 2026- further"],
+    ["No. BR : 95968  V.1"],
+    ["Article", "Desc", "Current Price", "Bundling with :", null, "Current Price", "Total Price", "Benefit Bundling for customer", "Bundling Price for Both Items"],
+    [null, null, "Cash", "Article", "Desc", "Cash", "Cash", "Cash", "Cash"],
+    ["APPMGQR3FE/A", "40MM GINGER SPORT BAND - REGULAR", 859000, "APPMJE74ID/A", "APPLE WATCH 12 42 SG AL NB SB SM GPS-IND", 7199000, 8058000, 100000, 7958000],
+    ["APPMKU83FE/A", "APPLE WATCH 41 MIDNIGHT SP-FAE", 859000, null, null, null, null, null, null],
+  ];
+  const p = parsePwpPromo([{ name: "PWP AW 12 with Strap", rows }], { title: "Bundling", year: 2026 }).programs[0];
+  assert.equal(p.devices[0].description, "APPLE WATCH 12 42 SG AL NB SB SM GPS-IND");
+  assert.equal(p.offers.length, 2);
+  assert.ok(p.offers.every((o) => o.allDevices && o.cashback === 100000));
+  assert.deepEqual(p.ranges, [{ from: "2026-11-11", to: "2099-12-31" }]);
+  assert.equal(pwpModel("IPHONE 17 256GB BLACK"), "IPHONE 17 256GB");
+  assert.equal(pwpModel("APPLE WATCH SE 3 40 S AL S SB SM GPS-IND"), "APPLE WATCH SE 3 40");
+});
