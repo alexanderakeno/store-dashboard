@@ -116,7 +116,7 @@ export function parseTemplate(grids: Grids, fileName: string): Record<string, un
   const terms = termsSheet ? grids[termsSheet].map((r) => txt(r?.[0])).filter((t) => t && !/^(s&k|syarat)/i.test(t)) : [];
   return {
     title: title || fileName.replace(/\.[a-z0-9]+$/i, "").replace(/^program letter\s*-?\s*/i, ""),
-    category: ["bank", "android", "apple"].includes(category) ? category : undefined,
+    category: ["bank", "android", "apple", "po"].includes(category) ? category : undefined,
     brand,
     ranges: allFrom.length ? [{ from: allFrom[0], to: allTo[allTo.length - 1] }] : [],
     terms,
@@ -124,7 +124,7 @@ export function parseTemplate(grids: Grids, fileName: string): Record<string, un
   };
 }
 
-const CAT_NAME = { bank: "Bank", android: "Android", apple: "Apple" } as const;
+const CAT_NAME = { bank: "Bank", android: "Android", apple: "Apple", po: "PO" } as const;
 
 /** A stored letter → template rows (header first) + terms, for "Download Excel" and editing. */
 export function letterToTemplate(l: Pick<BankPromoLetter, "title" | "category" | "brand" | "terms" | "items">): { rows: (string | number)[][]; terms: string[][] } {
