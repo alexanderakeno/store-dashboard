@@ -1,7 +1,7 @@
 import type { ISODate } from "@/types/domain";
 import type { AccPriceItem } from "@/types/accPrice";
 import type { PriceItem } from "@/types/pricelist";
-import type { PwpProgram, PwpPromo } from "@/types/pwpPromo";
+import { offerDevices, type PwpProgram, type PwpPromo } from "@/types/pwpPromo";
 import { promoState, type PromoState } from "./samsungPromo";
 
 /** End date used for "Further Notice" promos (see parsers/pwpPromo). */
@@ -25,7 +25,13 @@ export function pwpPrices(items: PriceItem[], acc: AccPriceItem[]): PwpPrices {
 export function pwpModel(description: string): string {
   const d = description.toUpperCase().replace(/\s+/g, " ").trim();
   const m = d.match(/^(.*?\d+(?:\+\d+)?\s*\/\s*\d+\s*(?:GB|TB)?)\b/);
-  if (!m) return d;
+  if (!m) {
+    // Apple: "IPHONE 17 256GB BLACK" → "IPHONE 17 256GB", "APPLE WATCH SE 3 40 S AL S SB SM GPS-IND" → "APPLE WATCH SE 3 40"
+    const watch = d.match(/^(APPLE WATCH (?:SE ?\d*|ULTRA ?\d*|\d+)\s+\d{2})\b/);
+    if (watch) return watch[1];
+    const cap = /^(IPHONE|IPAD|\d+(?:\.\d+)?-INCH IPAD)/.test(d) ? d.match(/^(.*?\b\d+\s*(?:GB|TB))\b/) : null;
+    return cap ? cap[1] : d;
+  }
   const edition = d.slice(m[1].length).match(/\b([A-Z0-9]+ EDITION)\b/)?.[1];
   return edition ? `${m[1]} ${edition}` : m[1];
 }
@@ -98,7 +104,7 @@ export function pwpView(p: PwpProgram, prices: PwpPrices, today: ISODate): PwpVi
     codes: o.codes,
   }));
   const offersOf = new Map<number, number[]>();
-  p.offers.forEach((o, oi) => o.devices.forEach((d) => offersOf.set(d, [...(offersOf.get(d) ?? []), oi])));
+  p.offers.forEach((o, oi) => offerDevices(o, p.devices.length).forEach((d) => offersOf.set(d, [...(offersOf.get(d) ?? []), oi])));
   const models = new Map<string, PwpModelView>();
   p.devices.forEach((d, di) => {
     const listed = prices.device.get(d.article);
@@ -145,7 +151,7 @@ export function variantPwp(articles: string[], promo: PwpPromo | null, today: IS
     if (state === "selesai") continue;
     const devs = new Set(p.devices.flatMap((d, i) => (set.has(d.article) ? [i] : [])));
     if (!devs.size) continue;
-    const offers = p.offers.filter((o) => o.devices.some((d) => devs.has(d)));
+    const offers = p.offers.filter((o) => offerDevices(o, p.devices.length).some((d) => devs.has(d)));
     if (!offers.length) continue;
     const accPrice = (it: PwpProgram["offers"][number]["items"][number]) => it.articles.map((a) => prices?.acc.get(a)).find((x) => x != null) ?? it.price;
     const priced = offers.map((o) => ({ description: o.items.map((it) => it.description).join(" + "), price: o.items.reduce((a, it) => a + accPrice(it), 0), cashback: o.cashback, codes: o.codes }));
