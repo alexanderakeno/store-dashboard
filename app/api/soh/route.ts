@@ -4,6 +4,9 @@ import { BadRequest, assertSameOrigin, handle, jsonBody } from "@/lib/http";
 import { dataSource } from "@/lib/repositories";
 import { invalidate } from "@/lib/cache";
 import type { SohItem } from "@/types/soh";
+import { getAccPriceList } from "@/lib/accPrice";
+import { accRows } from "@/lib/domain/accPrice";
+import { assignNewBrands } from "@/lib/soPic";
 
 const MAX_ITEMS = 5_000;
 const str = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -35,6 +38,16 @@ export async function POST(req: Request) {
     const qty = items.reduce((a, x) => a + x.qty, 0);
     await dataSource().audit({ nik: s.nik, action: "import.soh", detail: `${date ?? "-"}: ${items.length} artikel, qty ${qty}` }).catch(() => {});
     invalidate("soh:");
-    return NextResponse.json({ ok: true, message: `${items.length} artikel · ${categories.length} kategori · total qty ${qty}` });
+    // new accessories brands in stock → straight to a stock opname PIC (the one with the fewest pcs)
+    let picNote = "";
+    try {
+      const acc = await getAccPriceList();
+      const fresh = await assignNewBrands(accRows(acc?.items ?? [], items), s.nik);
+      const n = Object.entries(fresh);
+      if (n.length) picNote = ` · brand aksesoris baru: ${n.map(([b, p]) => `${b} → ${p}`).join(", ")}`;
+    } catch {
+      // the SOH is saved; the PIC setup is a convenience
+    }
+    return NextResponse.json({ ok: true, message: `${items.length} artikel · ${categories.length} kategori · total qty ${qty}${picNote}` });
   });
 }
