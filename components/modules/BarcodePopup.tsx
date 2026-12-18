@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { barcodeOf } from "@/lib/barcode";
 
@@ -67,12 +67,41 @@ export function BarcodePopup({ list, index, onIndex, onClose }: { list: BarcodeR
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [row, index, list.length, onIndex]);
+  // iPhone: Safari can lay the pop-up layer out on a shorter viewport (after the keyboard / toolbar changed), so a
+  // bottom sheet ended halfway up the screen. On phones the sheet is placed against the VISIBLE bottom instead.
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sheet.current;
+    const vv = window.visualViewport;
+    if (!el || !vv || !row) return;
+    const place = () => {
+      if (window.matchMedia("(min-width: 640px)").matches) {
+        el.style.top = el.style.bottom = el.style.maxHeight = el.style.marginTop = "";
+        return;
+      }
+      el.style.maxHeight = `${Math.round(vv.height * 0.94)}px`;
+      el.style.marginTop = "0";
+      el.style.bottom = "auto";
+      el.style.top = `${Math.round(vv.offsetTop + vv.height - el.offsetHeight)}px`;
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    vv.addEventListener("resize", place);
+    vv.addEventListener("scroll", place);
+    return () => {
+      ro.disconnect();
+      vv.removeEventListener("resize", place);
+      vv.removeEventListener("scroll", place);
+    };
+  }, [row, index]);
   return (
     <div
+      ref={sheet}
       id={BARCODE_POPOVER}
       popover="auto"
       onToggle={(e) => (e as unknown as { newState: string }).newState === "closed" && onClose()}
-      className="m-auto mb-0 max-h-[94dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-200 bg-white p-4 text-left text-slate-900 shadow-2xl backdrop:bg-slate-900/50 sm:mb-auto sm:w-[min(94vw,560px)] sm:rounded-3xl sm:p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className="m-auto mb-0 max-h-[94dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-200 bg-white p-4 text-left text-slate-900 shadow-2xl backdrop:bg-transparent max-sm:shadow-[0_0_0_100vmax_rgba(15,23,42,0.5)] sm:mb-auto sm:backdrop:bg-slate-900/50 sm:w-[min(94vw,560px)] sm:rounded-3xl sm:p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
       {row && (
         <>
