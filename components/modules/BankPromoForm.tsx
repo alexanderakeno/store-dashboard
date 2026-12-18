@@ -227,6 +227,7 @@ export function BankPromoForm({ existing = [], sheetUrl = "" }: { existing?: Arr
               <option value="bank">Promo Bank</option>
               <option value="android">Promo Android</option>
               <option value="apple">Promo Apple</option>
+              <option value="po">Promo PO</option>
             </select>
             {draft.category !== "bank" && (
               <input className="sd-input !w-36 !min-h-9" placeholder="Brand" value={draft.brand ?? ""} onChange={(e) => setDraft((d) => (d ? { ...d, brand: e.target.value } : d))} />
@@ -348,6 +349,7 @@ export function MoveLetter({ id, category, brand }: { id: string; category: Prom
       <option value="bank">Promo Bank</option>
       <option value="android">Promo Android</option>
       <option value="apple">Promo Apple</option>
+              <option value="po">Promo PO</option>
     </select>
   );
 }

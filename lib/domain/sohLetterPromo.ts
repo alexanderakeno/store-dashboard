@@ -86,7 +86,7 @@ export interface SohLetterPromo {
 export function sohLetterPromo(letters: ShownLetter[], p: { apple: boolean; brand: string; model: string }, price: number): SohLetterPromo {
   const out: SohLetterPromo = { brand: [], bank: [], bnpl: [] };
   const sameBrand = (l: ShownLetter) =>
-    l.category === "apple" ? p.apple : !p.apple && (!l.brand || `${p.brand} ${p.model}`.toLowerCase().includes(l.brand.toLowerCase()));
+    l.category === "apple" || (l.category === "po" && /^apple$/i.test(l.brand)) ? p.apple : !p.apple && (!l.brand || `${p.brand} ${p.model}`.toLowerCase().includes(l.brand.toLowerCase()));
   for (const l of letters) {
     if (l.category !== "bank") {
       if (!sameBrand(l)) continue;

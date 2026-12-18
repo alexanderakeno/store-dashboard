@@ -12,7 +12,7 @@ export type HubLetter = Pick<BankPromoLetter, "id" | "title" | "ranges" | "terms
 /** A bubble that opens another page (Promo Samsung, PWP, Booster, …). */
 export interface HubLink { href: string; label: string; sub?: string; category?: PromoCategory }
 
-const CAT_LABEL: Record<PromoCategory, string> = { bank: "Promo Bank", android: "Promo Android", apple: "Promo Apple" };
+const CAT_LABEL: Record<PromoCategory, string> = { bank: "Promo Bank", android: "Promo Android", apple: "Promo Apple", po: "Promo PO" };
 const byProvider = (items: BankPromoItem[]) => [...items.reduce((m, it) => m.set(it.provider, [...(m.get(it.provider) ?? []), it]), new Map<string, BankPromoItem[]>())];
 const period = (l: HubLetter) => (l.ranges.length ? `${dateShort(l.ranges[0].from)} – ${dateShort(l.ranges[l.ranges.length - 1].to)}` : "");
 
@@ -50,7 +50,7 @@ const TONE: Record<string, Tone> = {
   apple: { icon: Laptop, tint: "bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200" },
   "/promo-pwp": { icon: Package, tint: "bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300" },
   "/promo-booster": { icon: Zap, tint: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" },
-  "/promo-po": { icon: CalendarClock, tint: "bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300" },
+  po: { icon: CalendarClock, tint: "bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300" },
 };
 
 /** One tile of the Promo menu: same size everywhere, icon + name + one line of detail. */
@@ -88,7 +88,7 @@ export function PromoHub({ letters, links, today, initial }: { letters: HubLette
   return (
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {(["bank", "android", "apple"] as PromoCategory[]).map((c) => (
+        {(["bank", "android", "apple", "po"] as PromoCategory[]).map((c) => (
           <BigBubble key={c} label={CAT_LABEL[c]} sub={count(c) ? `${count(c)} program berjalan` : "Belum ada promo"} tone={TONE[c]} onClick={() => setCat(c)} />
         ))}
         {links.filter((x) => !x.category).map((x) => <BigBubble key={x.href} label={x.label} sub={x.sub ?? ""} tone={TONE[x.href]} href={x.href} />)}

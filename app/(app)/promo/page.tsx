@@ -15,7 +15,7 @@ import { getSamsungPromo } from "@/lib/samsungPromo";
 import type { BankPromo, BankPromoItem, PromoCategory } from "@/types/bankPromo";
 
 const order = (it: BankPromoItem, today: string) => (itemState(it, today) === "aktif" ? 0 : 1);
-const CAT: Record<PromoCategory, string> = { bank: "Bank", android: "Android", apple: "Apple" };
+const CAT: Record<PromoCategory, string> = { bank: "Bank", android: "Android", apple: "Apple", po: "PO" };
 
 export default async function PromoPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await requireSession();
@@ -54,10 +54,9 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
     ...(samsung ? [{ href: "/promo-samsung", label: "Promo Samsung", sub: `${running} program berjalan`, category: "android" as const }] : []),
     { href: "/promo-pwp", label: "Promo PWP", sub: "Paket aksesoris" },
     { href: "/promo-booster", label: "Promo Booster", sub: "Tambahan promo" },
-    { href: "/promo-po", label: "Promo PO", sub: "Pre-order" },
   ];
   const c = String(q.c ?? "");
-  const initial = c === "bank" || c === "android" || c === "apple" ? c : null;
+  const initial = c === "bank" || c === "android" || c === "apple" || c === "po" ? c : null;
   const shown = new Set(letters.map((l) => l.id));
 
   return (

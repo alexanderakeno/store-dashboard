@@ -62,7 +62,7 @@ export function SohLetterPromo({ letters, apple, brand, model, price }: { letter
         const best = Math.max(0, ...items.map((it) => valueAt(it, price)));
         return (
           <div key={letter.id} className="rounded-2xl border border-orange-200 bg-orange-50 p-3 dark:border-orange-900/50 dark:bg-orange-950/30">
-            <Head title={`Promo ${letter.brand || (apple ? "Apple" : "Android")}`} sub={letter.title} cls="text-orange-800 dark:text-orange-300" />
+            <Head title={`${letter.category === "po" ? "PO" : "Promo"} ${letter.brand || (apple ? "Apple" : "Android")}`} sub={letter.title} cls="text-orange-800 dark:text-orange-300" />
             {items.map((it) => <Line key={it.id} it={it} value={valueAt(it, price)} />)}
             {best > 0 && <Nett label="Setelah potongan terbesar" price={price - best} />}
           </div>

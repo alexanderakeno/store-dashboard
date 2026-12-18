@@ -36,14 +36,14 @@ export async function POST(req: Request) {
     // change where an uploaded letter is shown (Bank / Android / Apple) without uploading it again
     if (b.move && typeof b.move.id === "string") {
       const cat = String(b.move.category ?? "");
-      if (!["bank", "android", "apple"].includes(cat)) throw new BadRequest("Kategori harus Bank, Android, atau Apple");
+      if (!["bank", "android", "apple", "po"].includes(cat)) throw new BadRequest("Kategori harus Bank, Android, Apple, atau PO");
       const hit = letters.find((l) => l.id === b.move!.id && !l.deletedAt);
       if (!hit) throw new BadRequest("Program letter tidak ditemukan");
       const brand = cat === "bank" ? "" : String(b.move.brand ?? hit.brand ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
       await dataSource().saveBankPromo(letters.map((l) => (l === hit ? { ...l, category: cat as BankPromoLetter["category"], brand } : l)));
       invalidate("bankpromo");
       await dataSource().audit({ nik: s.nik, action: "move.bankpromo", detail: `${hit.id} → ${cat}${brand ? ` (${brand})` : ""}` }).catch(() => {});
-      return NextResponse.json({ message: `${hit.title} dipindah ke Promo ${cat === "bank" ? "Bank" : cat === "android" ? "Android" : "Apple"}` });
+      return NextResponse.json({ message: `${hit.title} dipindah ke Promo ${cat === "bank" ? "Bank" : cat === "android" ? "Android" : cat === "po" ? "PO" : "Apple"}` });
     }
 
     if (typeof b.restore === "string") {

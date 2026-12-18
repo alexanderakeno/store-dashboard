@@ -42,6 +42,7 @@ export function brandIn(text: string): string {
 
 /** Bank (all products) or a brand letter: judged from the title, then from what every line applies to. */
 export function guessCategory(title: string, items: Pick<BankPromoItem, "products">[]): PromoCategory {
+  if (/\bPO\b|pre[\s-]?order/i.test(title)) return "po";
   if (ANDROID_BRAND.test(title)) return "android";
   if (APPLE_BRAND.test(title)) return "apple";
   const prods = items.map((i) => i.products).filter(Boolean);
@@ -50,7 +51,7 @@ export function guessCategory(title: string, items: Pick<BankPromoItem, "product
   return "bank";
 }
 
-const CATS: PromoCategory[] = ["bank", "apple", "android"];
+const CATS: PromoCategory[] = ["bank", "apple", "android", "po"];
 export const letterCategory = (l: Pick<BankPromoLetter, "category" | "title" | "items">): PromoCategory => (l.category && CATS.includes(l.category) ? l.category : guessCategory(l.title, l.items));
 export const letterBrand = (l: Pick<BankPromoLetter, "brand" | "title" | "items">): string => l.brand || brandIn(`${l.title} ${l.items.map((i) => i.products).join(" ")}`);
 
