@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activeLetters, productOk, sohLetterPromo } from "../lib/domain/sohLetterPromo";
-import { cleanLetter } from "../lib/domain/bankPromo";
+import { cleanLetter, guessCategory } from "../lib/domain/bankPromo";
+import type { ShownLetter } from "../lib/domain/sohLetterPromo";
 import type { BankPromoLetter } from "../types/bankPromo";
 
 const iphone = { apple: true, brand: "Apple", model: "iPhone 18 Pro" };
@@ -74,4 +75,15 @@ test("price-list names with ordinals: \"Apple Watch 12th\" = S12", () => {
   assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", w), true);
   assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", { apple: true, brand: "Apple Watch", model: "Apple Watch 11th" }), false);
   assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", { apple: true, brand: "AirPods", model: "AirPods 5th Gen" }), true);
+});
+
+test("Promo PO: kategori po ikut brand-nya (Oppo / Apple)", () => {
+  const mk = (brand: string, products: string): ShownLetter => ({ id: brand, title: `PO ${brand}`, category: "po", brand, noCombine: false, items: [{ id: "1", kind: "bank", provider: "Benefit PO", name: "MAP Poin", scheme: "", tenor: "", tiers: [], minTrx: null, products, codes: [], ranges: [], notes: [] }] });
+  const oppo = mk("Oppo", "Oppo Reno 17F");
+  assert.equal(sohLetterPromo([oppo], { apple: false, brand: "OPPO", model: "OPPO RENO 17F 5G" }, 9499000).brand.length, 1);
+  assert.equal(sohLetterPromo([oppo], { apple: false, brand: "Samsung", model: "Galaxy S26" }, 9499000).brand.length, 0);
+  const apple = mk("Apple", "iPhone 18");
+  assert.equal(sohLetterPromo([apple], { apple: true, brand: "iPhone", model: "iPhone 18" }, 15000000).brand.length, 1);
+  assert.equal(guessCategory("PO Huawei MatePad Air Z", []), "po");
+  assert.equal(guessCategory("Pre-Order Oppo Reno 17", []), "po");
 });
