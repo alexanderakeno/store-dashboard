@@ -57,3 +57,14 @@ test("sohLetterPromo: bank tiers by price, product filter, brand letters", () =>
   // BNPL line ends 31 Dec even though the letter runs to 11 Jan
   assert.equal(sohLetterPromo(activeLetters([bank], "2027-01-02"), iphone, 27749000).bnpl.length, 0);
 });
+
+test("Apple Watch S12 / Series 12 / AW names match each other", () => {
+  const w = { apple: true, brand: "Apple", model: "Apple Watch Series 12 GPS 42mm" };
+  assert.equal(productOk("Apple Watch S12", w), true);
+  assert.equal(productOk("AW S12, Ultra & AirPods 5", w), true);
+  assert.equal(productOk("Apple Watch Series 12", { apple: true, brand: "Apple", model: "Watch S12 46mm" }), true);
+  assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", { apple: true, brand: "Apple", model: "Apple Watch Ultra 3" }), true);
+  assert.equal(productOk("Apple Watch S12, Ultra & Airpods 5", { apple: true, brand: "Apple", model: "AirPods 5" }), true);
+  assert.equal(productOk("Apple Watch S12", { apple: true, brand: "Apple", model: "Apple Watch SE 3" }), false);
+  assert.equal(productOk("Galaxy S26 Series", { apple: false, brand: "Samsung", model: "Galaxy S26 Ultra" }), true);
+});
