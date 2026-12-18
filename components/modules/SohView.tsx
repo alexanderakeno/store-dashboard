@@ -30,6 +30,14 @@ function AccPrice({ a, small = false }: { a: AccPriceCell; small?: boolean }) {
   );
 }
 
+/** A period written in the label ("256GB · Repricing 26 November - 13 Januari 2026 · Promo …") is too long for a chip. */
+const PERIOD = /\b(repricing|promo|periode|berlaku)\b|\b20\d{2}\b|\b(jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\b/i;
+function chipLabel(variants: Array<{ label: string; name: string }>, i: number): string {
+  const parts = variants[i].label.split(" · ");
+  const keep = [parts[0], ...parts.slice(1).filter((p) => !PERIOD.test(p))].join(" · ");
+  return keep.length > 28 && parts.length === 1 && PERIOD.test(keep) ? keep.slice(0, 28) + "…" : keep;
+}
+
 /** Price popup of one SKU: its price-list model with every storage; the SKU's own variant is preselected. */
 function SkuPricePopup({ prices, row, onClose, today, priceLink = true, letters = [] }: { prices: SkuPrices; row: SohRow | null; onClose: () => void; today: string; priceLink?: boolean; letters?: ShownLetter[] }) {
   const hit = row ? prices.byArticle[row.article.toUpperCase()] : undefined;
@@ -70,7 +78,7 @@ function SkuPricePopup({ prices, row, onClose, today, priceLink = true, letters 
                     onClick={() => setPick({ article: row.article, vi: i })}
                     className={`rounded-xl border px-2.5 py-1.5 text-left text-xs font-bold ${i === vi ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"}`}
                   >
-                    {x.label}
+                    {chipLabel(m.variants, i)}
                     {i === hit![1] && <span className={`ml-1 text-[10px] ${i === vi ? "text-blue-100" : "text-blue-600"}`}>• SKU ini</span>}
                     <span className={`block text-[11px] font-semibold ${i === vi ? "text-blue-100" : "text-slate-500"}`}>{rp(x.promo)}{isEol(x.status) ? " · EOL" : ""}{(x.samsung?.items.some((p) => p.state === "aktif") || x.samsung?.etp.some((p) => p.state === "aktif")) && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-emerald-50 text-emerald-700"}`}>PROMO</span>}{x.pwp?.some((p) => p.state === "aktif") && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-violet-50 text-violet-700"}`}>PWP</span>}{letters.length > 0 && sohLetterPromo(letters, { apple: m.kind === "apple", brand: m.brand, model: m.model }, x.promo).brand.length > 0 && <span className={`ml-1 rounded px-1 text-[9px] font-extrabold ${i === vi ? "bg-white/20 text-white" : "bg-orange-50 text-orange-700"}`}>PROMO {m.brand.toUpperCase()}</span>}</span>
                   </button>
@@ -80,7 +88,7 @@ function SkuPricePopup({ prices, row, onClose, today, priceLink = true, letters 
           )}
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/40">
-            <p className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">{save > 0 ? "Promo price" : "Harga"} · {v.label}</p>
+            <p className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">{save > 0 ? "Promo price" : "Harga"} · {chipLabel(m.variants, vi)}</p>
             <p className="text-2xl font-black text-blue-600">{rp(v.promo)}</p>
             {save > 0 && (
               <>
@@ -102,8 +110,8 @@ function SkuPricePopup({ prices, row, onClose, today, priceLink = true, letters 
             <p className="mt-2 text-[11px] text-slate-400">Estimasi cicilan 0% dari {v.credit != null ? "harga promo cicilan" : "harga aktif"}.</p>
           </div>
           {v.samsung && <PromoBox vp={v.samsung} price={v.promo} today={today} model={m.model} />}
-          {v.pwp?.length ? <PwpBox list={v.pwp} price={v.promo} model={m.model} /> : null}
           <SohLetterPromo letters={letters} apple={m.kind === "apple"} brand={m.brand} model={m.model} price={v.promo} />
+          {v.pwp?.length ? <PwpBox list={v.pwp} price={v.promo} model={m.model} collapsed /> : null}
 
           {priceLink && (
           <Link
