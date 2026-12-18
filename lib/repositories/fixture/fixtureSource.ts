@@ -160,6 +160,13 @@ export class FixtureSource implements DataSource {
   async getSamsungPromo() {
     return store().samsungPromo;
   }
+  async getAiCache(keys: string[]) {
+    const c = ((globalThis as unknown as { __aiCache?: Record<string, unknown> }).__aiCache ??= {});
+    return Object.fromEntries(keys.filter((k) => k in c).map((k) => [k, c[k]]));
+  }
+  async putAiCache(entries: Record<string, unknown>) {
+    Object.assign(((globalThis as unknown as { __aiCache?: Record<string, unknown> }).__aiCache ??= {}), entries);
+  }
   async saveSamsungPromo(promo: Omit<SamsungPromo, "updatedAt" | "updatedBy">, by: string) {
     store().samsungPromo = { ...promo, updatedAt: new Date().toISOString(), updatedBy: by };
   }
