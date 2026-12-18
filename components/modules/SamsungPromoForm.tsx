@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Upload } from "l
 import { parseSamsungPromo, type SheetGrid } from "@/lib/parsers/samsungPromo";
 import { assembleSamsungPptx, cleanAiSection, pptxSections, pptxSlides, type AiSection, type ZipLike } from "@/lib/parsers/samsungPptx";
 import { loadSheetJS } from "./ImportRawForm";
+import { loadPdfJs } from "./pdfText";
 import { postJson } from "./postJson";
 
 type Parsed = Pick<ReturnType<typeof parseSamsungPromo>, "warnings"> & {
@@ -95,6 +96,58 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
     },
   };
   const { cover, sections } = pptxSections(pptxSlides(zip));
+  return readDeck(f, cover, sections, async (path) => {
+    const b = zip.bytes(path);
+    return b ? toJpeg(b, path) : null;
+  }, progress);
+}
+
+/** Minimal pdf.js surface used to turn the deck PDF into slides. */
+interface PdfDoc {
+  numPages: number;
+  getPage(n: number): Promise<{
+    getTextContent(): Promise<{ items: Array<{ str?: string }> }>;
+    getOperatorList(): Promise<{ fnArray: number[] }>;
+    getViewport(o: { scale: number }): { width: number; height: number };
+    render(o: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }): { promise: Promise<void> };
+  }>;
+}
+
+/**
+ * The deck saved as PDF: one page = one slide. A page with pictures is a promo table (its text = the section
+ * title, "PROMO …" starts a new section); the page is rendered as one JPEG for the AI, like a slide picture.
+ */
+async function readPdf(f: File, progress: (t: string) => void): Promise<Parsed> {
+  const lib = (await loadPdfJs()) as unknown as { getDocument(s: { data: Uint8Array }): { promise: Promise<PdfDoc> }; OPS: Record<string, number> };
+  const doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+  const imgOps = new Set([lib.OPS.paintImageXObject, lib.OPS.paintJpegXObject, lib.OPS.paintInlineImageXObject, lib.OPS.paintImageXObjectRepeat].filter((x) => x != null));
+  const slides: Array<{ no: number; text: string; images: Array<{ path: string; x: number; y: number; w: number; h: number }> }> = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    progress(`Membaca halaman PDF ${n}/${doc.numPages}…`);
+    const page = await doc.getPage(n);
+    const text = (await page.getTextContent()).items.map((i) => i.str ?? "").join(" ").replace(/\s+/g, " ").trim();
+    const ops = await page.getOperatorList();
+    const pics = ops.fnArray.some((fn) => imgOps.has(fn));
+    slides.push({ no: n, text, images: pics ? [{ path: `page:${n}`, x: 0, y: 0, w: 0, h: 0 }] : [] });
+  }
+  const { cover, sections } = pptxSections(slides);
+  return readDeck(f, cover, sections, async (path) => {
+    const page = await doc.getPage(Number(path.slice(5)));
+    const v1 = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(3, 1800 / Math.max(v1.width, v1.height)) });
+    const c = document.createElement("canvas");
+    c.width = Math.round(viewport.width);
+    c.height = Math.round(viewport.height);
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport }).promise;
+    return c.toDataURL("image/jpeg", 0.85).replace(/^data:image\/jpeg;base64,/, "");
+  }, progress);
+}
+
+/** Every picture of every section read by the AI (shared by .pptx and .pdf). */
+async function readDeck(f: File, cover: string, sections: ReturnType<typeof pptxSections>["sections"], jpegOf: (path: string) => Promise<string | null>, progress: (t: string) => void): Promise<Parsed> {
   if (!sections.length) throw new Error("Tidak ada slide bergambar tabel promo di file ini.");
   const year = Number(cover.match(/\b(20\d{2})\b/)?.[1] ?? new Date().getFullYear());
   const results: AiSection[] = new Array(sections.length);
@@ -126,9 +179,8 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
       merged.pairs.push(...c.pairs);
     };
     const readPic = async (path: string) => {
-      const b = zip.bytes(path);
-      if (b) {
-        const pic = await toJpeg(b, path);
+      const pic = await jpegOf(path);
+      if (pic) {
         const key = picKey(pic);
         const cached = cacheGet(key);
         if (cached) {
@@ -172,7 +224,7 @@ async function readPptx(f: File, progress: (t: string) => void): Promise<Parsed>
   };
   progress(`AI membaca ${total} gambar dari ${sections.length} bagian promo… (± ${Math.max(1, Math.ceil((total / CONCURRENCY) * 15 / 60))} menit)`);
   await Promise.all(sections.map((_, si) => one(si)));
-  const title = f.name.replace(/\.pptx$/i, "");
+  const title = f.name.replace(/\.(pptx|pdf)$/i, "");
   const r = assembleSamsungPptx(results.filter(Boolean), { title, source: f.name, cover, year });
   if (!r.programs.length && !r.articles.length) throw new Error(failed[0] ?? "AI tidak menemukan tabel promo di file ini.");
   return { ...r, warnings: [...failed, ...r.warnings] };
@@ -198,6 +250,10 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
     try {
       if (/\.pptx$/i.test(f.name)) {
         setParsed(await readPptx(f, setStep));
+        return;
+      }
+      if (/\.pdf$/i.test(f.name)) {
+        setParsed(await readPdf(f, setStep));
         return;
       }
       const XLSX = await loadSheetJS();
@@ -239,14 +295,14 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-500">
-        File <b>List Promo Samsung</b>: PowerPoint (.pptx, tabel berupa gambar — dibaca AI) atau Excel lama (sheet List Promo + sheet detail PWP / Trade In / EIP). Menimpa promo tersimpan
+        File <b>List Promo Samsung</b>: PowerPoint (.pptx) atau PDF hasil export PowerPoint (tabel berupa gambar — dibaca AI) atau Excel lama (sheet List Promo + sheet detail PWP / Trade In / EIP). Menimpa promo tersimpan
         {current ? <> (saat ini: {current})</> : null} · tab APP_SamsungPromo di master sheet. Nilai & kode diambil dari sheet detail.
       </p>
       <label className="relative flex min-h-[84px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 dark:border-slate-700">
-        <input ref={input} type="file" accept=".pptx,.xlsx,.xls,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" disabled={busy} className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
+        <input ref={input} type="file" accept=".pptx,.pdf,.xlsx,.xls,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" disabled={busy} className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800">{busy ? <Loader2 className="size-6 animate-spin" /> : <FileSpreadsheet className="size-6" />}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-bold text-slate-950">{step || "Pilih file promo Samsung (.pptx / .xlsx)"}</span>
+          <span className="block font-bold text-slate-950">{step || "Pilih file promo Samsung (.pptx / .pdf / .xlsx)"}</span>
           <span className="block text-sm text-slate-500">{busy ? "Jangan tutup halaman ini sampai selesai." : "Semua slide / sheet dibaca otomatis."}</span>
         </span>
       </label>
@@ -254,7 +310,7 @@ export function SamsungPromoForm({ current }: { current: string | null }) {
         <div className="sd-log-acct !block text-sm">
           <p className="flex items-center gap-2 font-bold"><CheckCircle2 className="size-4 text-emerald-600" /> {parsed.source}</p>
           <p className="mt-1 text-slate-600">{parsed.programs.length} program di List Promo · {parsed.articles.length} artikel promo · {parsed.pairs.length} barang pasangan PWP · {parsed.sheets.length} sheet detail</p>
-          {/\.pptx$/i.test(parsed.source) && <p className="mt-1 text-xs text-slate-500">Dibaca AI dari gambar: cek beberapa kode & nilai di halaman Promo Samsung setelah disimpan.</p>}
+          {/\.(pptx|pdf)$/i.test(parsed.source) && <p className="mt-1 text-xs text-slate-500">Dibaca AI dari gambar: cek beberapa kode & nilai di halaman Promo Samsung setelah disimpan.</p>}
           {parsed.warnings.length > 0 && (
             <ul className="mt-2 space-y-1">
               {parsed.warnings.map((w) => <li key={w} className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{w}</li>)}
