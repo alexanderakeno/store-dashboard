@@ -74,16 +74,24 @@ export function SohLetterPromo({ letters, apple, brand, model, price }: { letter
         </p>
       )}
       {bankRows.length > 0 && (
-        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
-          <Head title={noCombine ? "Atau promo bank" : "Promo bank"} sub={`${bankRows.length} promo`} cls="text-blue-800 dark:text-blue-300" />
-          {(allBank ? bankRows : bankRows.slice(0, 4)).map(({ it, value, from }) => <Line key={`${from}-${it.id}`} it={it} value={value} from={r.bank.length > 1 ? from : ""} />)}
-          {bankRows.length > 4 && (
-            <button type="button" className="mt-1 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={() => setAllBank((x) => !x)}>
-              {allBank ? "Tampilkan lebih sedikit" : `Lihat semua ${bankRows.length} promo bank`}
-            </button>
-          )}
-          {bankRows[0].value > 0 && <Nett label={`Setelah potongan terbesar (${bankRows[0].it.provider})`} price={price - bankRows[0].value} />}
-        </div>
+        <details className="group rounded-2xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
+            <span className="min-w-0">
+              <span className="block text-[11px] font-black tracking-[.12em] text-blue-800 uppercase dark:text-blue-300">{noCombine ? "Atau promo bank" : "Promo bank"} · {bankRows.length} promo</span>
+              {bankRows[0].value > 0 && <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Terbesar {bankRows[0].it.provider} {rp(bankRows[0].value)} → <b className="text-emerald-700 dark:text-emerald-400">{rp(price - bankRows[0].value)}</b></span>}
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-blue-700 transition group-open:rotate-180" />
+          </summary>
+          <div className="mt-1.5">
+            {(allBank ? bankRows : bankRows.slice(0, 4)).map(({ it, value, from }) => <Line key={`${from}-${it.id}`} it={it} value={value} from={r.bank.length > 1 ? from : ""} />)}
+            {bankRows.length > 4 && (
+              <button type="button" className="mt-1 text-xs font-bold text-blue-700 dark:text-blue-300" onClick={() => setAllBank((x) => !x)}>
+                {allBank ? "Tampilkan lebih sedikit" : `Lihat semua ${bankRows.length} promo bank`}
+              </button>
+            )}
+            {bankRows[0].value > 0 && <Nett label={`Setelah potongan terbesar (${bankRows[0].it.provider})`} price={price - bankRows[0].value} />}
+          </div>
+        </details>
       )}
       {r.bnpl.length > 0 && (
         <details className="group rounded-2xl border border-violet-200 bg-violet-50 p-3 dark:border-violet-900/50 dark:bg-violet-950/30">

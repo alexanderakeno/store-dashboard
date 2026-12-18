@@ -1,6 +1,6 @@
 "use client";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import Link from "next/link";
 import { displayName, qoalaFor, type PriceModel } from "@/lib/domain/pricelist";
 import { pwpShortTitle, type PwpBrief } from "@/lib/domain/pwpPromo";
@@ -269,35 +269,36 @@ export function PriceBoard({ models, qoala, hasSoh, initialBrand, initialModel, 
 }
 
 /** PWP promos of the selected variant (Promo PWP workbook): each accessory, its cashback and the total to pay. */
-export function PwpBox({ list, price, model }: { list: PwpBrief[]; price: number; model: string }) {
+export function PwpBox({ list, price, model, collapsed = false }: { list: PwpBrief[]; price: number; model: string; collapsed?: boolean }) {
   const MAX = 6;
+  const link = <Link href={`/promo-pwp?b=${encodeURIComponent(list[0]?.brand ?? "")}&s=${encodeURIComponent(model)}`} prefetch={false} className="text-xs font-semibold text-blue-600 hover:underline">Detail ›</Link>;
+  if (collapsed) {
+    // closed like the BNPL box: a tap shows the PWP lines below
+    const n = list.reduce((a, p) => a + p.offers.length, 0);
+    const best = Math.max(0, ...list.map((p) => p.maxCashback));
+    return (
+      <details className="group mt-3 rounded-2xl border border-teal-200 bg-teal-50 p-3 dark:border-teal-900/50 dark:bg-teal-950/30">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
+          <span className="min-w-0">
+            <span className="block text-[11px] font-black tracking-[.12em] text-teal-800 uppercase dark:text-teal-300">Promo PWP · {list.length} program · {n} pilihan</span>
+            {best > 0 && <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Cashback aksesoris s/d {rp(best)}</span>}
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-teal-700 transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-1">
+          <PwpLines list={list} price={price} max={MAX} />
+          <p className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500"><span>Angka kanan = bayar total HP + aksesoris setelah cashback.</span>{link}</p>
+        </div>
+      </details>
+    );
+  }
   return (
     <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/60 p-3 dark:border-violet-900 dark:bg-violet-950/20">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-black tracking-[.12em] text-violet-800 uppercase dark:text-violet-300">Promo PWP</p>
-        <Link href={`/promo-pwp?b=${encodeURIComponent(list[0]?.brand ?? "")}&s=${encodeURIComponent(model)}`} prefetch={false} className="text-xs font-semibold text-blue-600 hover:underline">Detail ›</Link>
+        {link}
       </div>
-      {list.map((p) => (
-        <div key={p.id} className={`mt-1.5 ${p.state === "aktif" ? "" : "opacity-60"}`}>
-          <p className="text-[12px] font-bold text-slate-700 dark:text-slate-200">
-            {pwpShortTitle(p.title, p.brand)}
-            <span className="font-semibold text-slate-500">{p.state === "akan" ? " · belum mulai" : p.end ? ` · s/d ${short(p.end)}${p.daysLeft != null && p.daysLeft <= 7 ? ` (${p.daysLeft} hari lagi)` : ""}` : ""}</span>
-            {p.offers.some((o) => o.codes.length) && <code className="ml-1 text-[11px] text-slate-500">{[...new Set(p.offers.flatMap((o) => o.codes))].join(", ")}</code>}
-          </p>
-          <ul className="mt-1 space-y-1">
-            {p.offers.slice(0, MAX).map((o) => (
-              <li key={`${o.description}-${o.price}-${o.cashback}`} className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                <span className="min-w-0">
-                  {displayName(o.description)}
-                  <span className="text-[11px] text-slate-500"> · {rp(o.price)} {o.price - o.cashback <= 0 ? <b className="text-emerald-700 dark:text-emerald-400">gratis</b> : <span className="text-emerald-700 dark:text-emerald-400">−{rp(o.cashback)}</span>}</span>
-                </span>
-                <b className="shrink-0 tabular-nums">{rp(price + Math.max(0, o.price - o.cashback))}</b>
-              </li>
-            ))}
-          </ul>
-          {p.offers.length > MAX && <p className="mt-0.5 text-[11px] text-slate-500">+{p.offers.length - MAX} pilihan lain — lihat Detail.</p>}
-        </div>
-      ))}
+      <PwpLines list={list} price={price} max={MAX} />
       <p className="mt-1.5 text-[11px] text-slate-500">Angka kanan = bayar total HP + aksesoris setelah cashback.</p>
     </div>
   );
@@ -342,5 +343,33 @@ export function PromoBox({ vp, price, today, model }: { vp: VariantPromo; price:
       )}
       {vp.pwp > 0 && <p className="mt-1.5 text-[12px] text-slate-600 dark:text-slate-300">+ PWP: barang pasangan s/d <b>{rp(vp.pwp)}</b> (bukan potongan harga HP).</p>}
     </div>
+  );
+}
+
+function PwpLines({ list, price, max: MAX }: { list: PwpBrief[]; price: number; max: number }) {
+  return (
+    <>
+      {list.map((p) => (
+        <div key={p.id} className={`mt-1.5 ${p.state === "aktif" ? "" : "opacity-60"}`}>
+          <p className="text-[12px] font-bold text-slate-700 dark:text-slate-200">
+            {pwpShortTitle(p.title, p.brand)}
+            <span className="font-semibold text-slate-500">{p.state === "akan" ? " · belum mulai" : p.end ? ` · s/d ${short(p.end)}${p.daysLeft != null && p.daysLeft <= 7 ? ` (${p.daysLeft} hari lagi)` : ""}` : ""}</span>
+            {p.offers.some((o) => o.codes.length) && <code className="ml-1 text-[11px] text-slate-500">{[...new Set(p.offers.flatMap((o) => o.codes))].join(", ")}</code>}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {p.offers.slice(0, MAX).map((o) => (
+              <li key={`${o.description}-${o.price}-${o.cashback}`} className="flex items-baseline justify-between gap-2 text-[12.5px]">
+                <span className="min-w-0">
+                  {displayName(o.description)}
+                  <span className="text-[11px] text-slate-500"> · {rp(o.price)} {o.price - o.cashback <= 0 ? <b className="text-emerald-700 dark:text-emerald-400">gratis</b> : <span className="text-emerald-700 dark:text-emerald-400">−{rp(o.cashback)}</span>}</span>
+                </span>
+                <b className="shrink-0 tabular-nums">{rp(price + Math.max(0, o.price - o.cashback))}</b>
+              </li>
+            ))}
+          </ul>
+          {p.offers.length > MAX && <p className="mt-0.5 text-[11px] text-slate-500">+{p.offers.length - MAX} pilihan lain — lihat Detail.</p>}
+        </div>
+      ))}
+    </>
   );
 }
