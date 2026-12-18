@@ -12,6 +12,8 @@ import { promoState } from "@/lib/domain/samsungPromo";
 import { dateShort, timeAgo } from "@/lib/format";
 import type { SearchParams } from "@/lib/page";
 import { getSamsungPromo } from "@/lib/samsungPromo";
+import { getPriceList } from "@/lib/pricelist";
+import { poRows } from "@/lib/domain/poPromo";
 import type { BankPromo, BankPromoItem, PromoCategory } from "@/types/bankPromo";
 
 const order = (it: BankPromoItem, today: string) => (itemState(it, today) === "aktif" ? 0 : 1);
@@ -38,7 +40,8 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
       </div>
     );
   }
-  const samsung = await getSamsungPromo().catch(() => null);
+  const [samsung, prices] = await Promise.all([getSamsungPromo().catch(() => null), data.letters.some((l) => l.po?.rows.length) ? getPriceList().catch(() => null) : null]);
+  const priceItems = (prices?.items ?? []).map((x) => ({ kind: x.kind, name: x.name, normal: x.normal, promo: x.promo }));
   const running = (samsung?.programs ?? []).filter((x) => promoState(x.ranges, today) === "aktif").length;
 
   // expired lines are not shown; a letter with nothing left disappears
@@ -46,6 +49,8 @@ export default async function PromoPage({ searchParams }: { searchParams: Search
     .map((l) => ({
       id: l.id, title: l.title, ranges: l.ranges, terms: l.terms,
       category: letterCategory(l), brand: letterCategory(l) === "bank" ? "" : letterBrand(l),
+      // PO: the table with today's prices from the price list
+      ...(l.po ? { po: { dates: l.po.dates, rows: poRows(l.po, priceItems, /^apple$/i.test(letterBrand(l))) } } : {}),
       // a line disappears after its own end date, and every line disappears after the program's end date
       items: (l.ranges.length && promoState(l.ranges, today) === "selesai" ? [] : l.items.filter((it) => itemState(it.ranges.length ? it : { ranges: l.ranges }, today) !== "selesai")).sort((x, y) => order(x, today) - order(y, today)),
     }))
