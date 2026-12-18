@@ -5,11 +5,13 @@ import { askAiFiles, type AiFile } from "@/lib/pettyCash";
 export const bankPromoPrompt = (store: string, today: string) => `Kamu membaca SATU program letter promo pembayaran untuk toko retail gadget di Indonesia (grup MAP: Digimap, Digiplus, dll.).
 Toko yang membaca: ${store || "Digiplus"}. Hari ini ${today}.
 Balas HANYA JSON (tanpa teks lain, tanpa markdown) dengan bentuk:
-{"title":"judul promo singkat","category":"bank"|"apple"|"android"|"po","brand":"Oppo","ranges":[{"from":"YYYY-MM-DD","to":"YYYY-MM-DD"}],"terms":["S&K umum, satu poin per item"],"items":[ITEM,...]}
+{"title":"judul promo singkat","category":"bank"|"apple"|"android"|"po","brand":"Oppo","ranges":[{"from":"YYYY-MM-DD","to":"YYYY-MM-DD"}],"terms":["S&K umum, satu poin per item"],"items":[ITEM,...],"po":PO}
+PO (HANYA untuk category "po", selain itu null) = {"dates":[{"label":"PO","from":"YYYY-MM-DD","to":"YYYY-MM-DD"},{"label":"Pick up","from":"…","to":"…"},{"label":"MAP Poin","from":"…","to":"…"}],"rows":[{"model":"Oppo Reno 17F 5G","variant":"8/128GB","colors":"Blue · Brown","price":9499000,"map":150000}]}
 ITEM = {"kind":"bank"|"bnpl","provider":"BCA","name":"Direct Discount","scheme":"cara pemberian","tenor":"3, 6, 12, 18 & 24 bln","tiers":[{"min":3000000,"max":4999999,"value":200000}],"minTrx":null,"products":"Semua produk","codes":["BCANATARU26"],"ranges":[{"from":"YYYY-MM-DD","to":"YYYY-MM-DD"}],"notes":["syarat khusus baris ini"]}
 
 Aturan:
 - category: "bank" jika promo kartu/BNPL berlaku untuk banyak/semua produk; "android" jika surat khusus 1 brand/produk Android (Oppo, Samsung, Xiaomi, vivo, …); "apple" jika khusus produk Apple; "po" jika program pre-order (PO) produk baru (judul/isi menyebut PO / pre-order), brand tetap diisi. brand = nama brand untuk android/apple, "" untuk bank.
+- Program PO: rows = satu baris per model + RAM/storage (gabungkan warna ke "colors"), price = RRP, map = MAP Poin (null jika tidak ada). ITEM untuk PO = setiap benefit pembelian (MAP Poin, gratis aksesoris, voucher, garansi, dll.): kind "bank", provider "Benefit PO", name = nama benefit, scheme = "Senilai RpX · INPUT ETP" atau "Senilai RpX · tidak input ETP" (+ cara klaim singkat), codes = artikel/kode yang diinput di ETP, tiers [].
 - title: nama program sesuai surat/nama file, tanpa kata "Program Letter" (mis. "Merry Deals Happy New Year", "NPI Oppo Find X10").
 - kind "bank" = promo kartu kredit/debit bank (BCA, Mandiri, BRI, BNI, CIMB, BSI, Permata, UOB, BTN, …). kind "bnpl" = paylater / pembiayaan (HCI/Home Credit, Indodana, Kredivo, SPayLater, Akulaku, Danakini, Kredit Plus, …).
 - Satu ITEM per bank/provider per skema. Jika satu tabel tier berlaku untuk beberapa bank sekaligus (mis. BNI, CIMB, BSI, Permata, UOB dengan tier yang sama), buat ITEM terpisah untuk SETIAP bank dengan tier yang sama, tenor & kode remarks masing-masing.
