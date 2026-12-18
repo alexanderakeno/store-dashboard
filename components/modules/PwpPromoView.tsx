@@ -20,6 +20,13 @@ const matches = (c: PwpCard, terms: string[]) =>
   !terms.length ||
   [`${c.title} ${c.brand} ${c.br}`, ...c.models.map((m) => `${m.name} ${m.colors.join(" ")} ${m.articles.join(" ")}`), ...c.offers.map((o) => `${o.items.map((i) => `${i.description} ${i.articles.join(" ")}`).join(" ")} ${o.codes.join(" ")}`)].some((t) => hasAll(terms, t.toUpperCase()));
 
+/** Tile of a program: its brand; Apple is split by device (iPhone, iPad, Mac, Apple Watch) because it has many programs. */
+const groupOf = (c: PwpCard) => {
+  if (c.brand !== "Apple") return c.brand;
+  const d = (c.models[0]?.name ?? c.title).toUpperCase();
+  return /IPHONE/.test(d) ? "iPhone" : /IPAD/.test(d) ? "iPad" : /\bMBA\b|\bMBP\b|MACBOOK|\bIMAC\b|\bMAC\b/.test(d) ? "Mac" : /WATCH/.test(d) ? "Apple Watch" : "Apple";
+};
+
 const endText = (c: PwpCard) => (c.state === "akan" && c.start ? `Mulai ${day(c.start)}` : c.end ? `s/d ${day(c.end)}` : "s/d further notice");
 const tone = (left: number | null) => (left == null ? "text-slate-500" : left <= 7 ? "text-rose-600" : left <= 21 ? "text-amber-600" : "text-slate-500");
 
@@ -39,14 +46,15 @@ export function PwpPromoView({ cards, isAdmin, current, initialSearch, initialBr
   const live = cards.filter((c) => c.state !== "selesai" && matches(c, terms));
   const brands = useMemo(() => {
     const m = new Map<string, PwpCard[]>();
-    for (const c of live) m.set(c.brand, [...(m.get(c.brand) ?? []), c]);
+    for (const c of live) m.set(groupOf(c), [...(m.get(groupOf(c)) ?? []), c]);
     return [...m.entries()].map(([brand, list]) => ({ brand, list: list.sort((a, b) => (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9)) })).sort((a, b) => a.brand.localeCompare(b.brand));
   }, [live]);
   const pick = (b: string) => {
     setOpen(b);
     syncUrl({ b: b || null });
   };
-  const opened = brands.find((b) => b.brand === open);
+  // links from the price pop-up say "Apple": open the Apple tile (iPhone / iPad / Mac / Watch) of the searched model
+  const opened = brands.find((b) => b.brand === open) ?? (open === "Apple" ? brands.find((b) => b.list.some((c) => c.brand === "Apple")) : undefined);
 
   return (
     <>

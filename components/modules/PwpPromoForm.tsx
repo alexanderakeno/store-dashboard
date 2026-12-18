@@ -30,7 +30,7 @@ export function PwpPromoForm({ current, onDone }: { current: string | null; onDo
       const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array" });
       const sheets: SheetGrid[] = wb.SheetNames.map((name) => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true }) }));
       const r = parsePwpPromo(sheets, { title: f.name.replace(/\.xlsx?$/i, "") });
-      if (!r.programs.length) throw new Error("Tidak ditemukan tabel promo PWP (header Digiplus Article | Description | Current Price …).");
+      if (!r.programs.length) throw new Error("Tidak ditemukan tabel promo PWP (header Digiplus Article | Description | Current Price …) atau bundling Digimap (Article | Desc | Current Price | Bundling with …).");
       setParsed({ ...r, source: f.name });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -63,7 +63,7 @@ export function PwpPromoForm({ current, onDone }: { current: string | null; onDo
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-500">
-        File Excel <b>Price List Promo PWP Digiplus</b> (satu sheet per promo). Menimpa promo PWP tersimpan
+        File Excel <b>Price List Promo PWP Digiplus</b> (Android) atau <b>Price List Promo Bundling Digimap</b> (Apple), satu sheet per promo. Hanya brand yang ada di file yang ditimpa, brand lain tetap
         {current ? <> (saat ini: {current})</> : null}. Harga HP & aksesoris tetap mengikuti Price List terbaru.
       </p>
       <label className="relative flex min-h-[84px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 p-4 dark:border-slate-700">
