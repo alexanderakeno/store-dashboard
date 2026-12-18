@@ -47,6 +47,20 @@ const isAcc = (x: SohItem) => ACC_SOH_CATEGORIES.includes(x.category);
 /** SAP article prefixes of brands that are not in the accessories list (Samsung / Xiaomi / … own accessories, VAS). */
 const PREFIX_BRAND: Record<string, string> = { SSU: "Samsung", XMI: "Xiaomi", HWI: "Huawei", OPP: "Oppo", IFX: "Infinix", KLA: "Qoala", TSL: "Telkomsel", MOT: "Motorola", VIV: "Vivo", RLM: "Realme" };
 
+/**
+ * The brand written at the START of a description wins over the list's brand column: "MICROPACK WALL CHARGER …"
+ * filed under MONOCOZZI is a Micropack product. Only brands of the list itself count ("41 mm Apple Watch Case" by
+ * Casestudi keeps its brand: Apple is not at the start).
+ */
+export function fixAccBrands<T extends Pick<AccPriceItem, "brand" | "description">>(list: T[]): T[] {
+  const names = [...new Set(list.map((x) => x.brand.trim()))].filter((b) => b.length >= 3 && !/^lainnya$/i.test(b)).sort((a, b) => b.length - a.length);
+  return list.map((x) => {
+    const d = x.description.trim().toUpperCase();
+    const hit = names.find((b) => d.startsWith(`${b.toUpperCase()} `));
+    return hit && hit.toUpperCase() !== x.brand.trim().toUpperCase() ? { ...x, brand: hit } : x;
+  });
+}
+
 /** Brand of any article: the list's brand, else the article prefix (SSU → Samsung, UNQ → UNIQ), else "Lainnya". */
 export function brandResolver(list: AccPriceItem[]): (article: string) => string {
   const by = new Map(list.map((x) => [x.article, x.brand]));

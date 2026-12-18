@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accDate, isAccPriceListXlsx, parseAccPriceListXlsx } from "@/lib/parsers/accPricelist";
-import { accPriceMap, accRows, accSummary, packAcc, unpackAcc } from "@/lib/domain/accPrice";
+import { accPriceMap, accRows, fixAccBrands, accSummary, packAcc, unpackAcc } from "@/lib/domain/accPrice";
 import type { SohItem } from "@/types/soh";
 
 const grid = [
@@ -84,4 +84,10 @@ test("SOH page price per accessory: list price + SRP, SOH unit price when missin
     { category: "iPhone", article: "APPX", description: "IPHONE", qty: 1, price: 15e6 },
   ];
   assert.deepEqual(accPriceMap(list, soh), { "APPMD3J4ZA/A": [549000, 549000, 0], LKN1: [399000, 499000, 0], SSU1: [199000, 199000, 1] });
+});
+
+test("brand di awal deskripsi menang atas kolom brand (Micropack di MONOCOZZI)", () => {
+  const it = (article: string, description: string, brand: string) => ({ article, description, brand, category: "Charger", price: 1, srp: 1, current: 1 });
+  const out = fixAccBrands([it("MOKMWC-233PD-PRO", "MICROPACK WALL CHARGER 2 PORTS 33W GaN", "MONOCOZZI"), it("MOK1", "MICROPACK CABLE", "MICROPACK"), it("CTU1", "41 mm Apple Watch 7 Case", "CASESTUDI"), it("APP1", "APPLE PENCIL", "APPLE"), it("MOKMPF-NEO-13", "SP MB NEO 13 PRIVACY", "MONOCOZZI")] as never);
+  assert.deepEqual(out.map((x: { brand: string }) => x.brand), ["MICROPACK", "MICROPACK", "CASESTUDI", "APPLE", "MONOCOZZI"]);
 });
