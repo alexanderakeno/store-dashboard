@@ -36,7 +36,7 @@ export interface BankPromoItem {
 }
 
 /** Where a program letter is shown in the Promo menu. */
-export type PromoCategory = "bank" | "apple" | "android";
+export type PromoCategory = "bank" | "apple" | "android" | "po";
 
 /** One imported program letter (PDF / Excel). Several letters can run at the same time. */
 export interface BankPromoLetter {
