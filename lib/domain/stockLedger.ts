@@ -21,13 +21,15 @@ export interface SoldLine {
  * of D (= closing of D-1). Between two imports, each day's sales move the stock; what the sales do not
  * explain is booked on the day before the next import as "stok masuk" (goods received / transfer in)
  * or "keluar bukan sales" (transfer to another store, return to supplier, loss). After the last import
- * the sales of every day up to `today` are shown (no closing SOH yet). Only stock articles (seen in an
- * SOH) are listed.
+ * the sales of every day up to `today` are shown (no closing SOH yet). Before the first SOH the stock
+ * is counted back from it with the sales only (`est`: goods received / transferred then are unknown).
  */
 export function buildLedger(h: SohHistory, sold: SoldLine[], today: string): LedgerRow[] {
   const snaps = [...h.snapshots].sort((a, b) => a.date.localeCompare(b.date));
   if (!snaps.length) return [];
   const stock = new Set(snaps.flatMap((s) => Object.keys(s.qty)));
+  // articles sold before the first SOH (sold out since) are stock too
+  for (const l of sold) if (l.date < snaps[0].date && l.qty && !isNonStock({ article: l.article.trim().toUpperCase(), description: l.description, brand: l.brand })) stock.add(l.article.trim().toUpperCase());
   const sales = new Map<string, Map<string, number>>();
   const desc = new Map<string, string>();
   for (const l of sold) {
@@ -39,6 +41,17 @@ export function buildLedger(h: SohHistory, sold: SoldLine[], today: string): Led
   }
   const name = (a: string) => h.names[a]?.description || desc.get(a) || a;
   const out: LedgerRow[] = [];
+  // before the first SOH: walk back from it, day by day, with the sales
+  const first = snaps[0];
+  for (const [a, m] of sales) {
+    const days = [...m.keys()].filter((d) => d < first.date).sort().reverse();
+    let close = first.qty[a] ?? 0;
+    for (const d of days) {
+      const q = m.get(d)!;
+      out.push({ date: d, article: a, name: name(a), open: close + q, mv: { masuk: 0, sales: -q, keluar: 0 }, close, est: true });
+      close += q;
+    }
+  }
   for (let i = 0; i < snaps.length; i++) {
     const s0 = snaps[i];
     const s1 = snaps[i + 1];
@@ -81,6 +94,7 @@ export interface Movement {
   qty: number;
   /** Stock of the article after this movement. */
   after: number;
+  est?: boolean;
 }
 
 /** Ledger rows → one movement per non-zero column, with the running balance. Newest first. */
@@ -93,7 +107,7 @@ export function movements(rows: LedgerRow[]): Movement[] {
       const q = r.mv[c];
       if (!q) continue;
       bal += q;
-      out.push({ date: r.date, article: r.article, name: r.name, col: c, kind: c, qty: q, after: bal });
+      out.push({ date: r.date, article: r.article, name: r.name, col: c, kind: c, qty: q, after: bal, ...(r.est ? { est: true } : {}) });
     }
   }
   return out.reverse();
