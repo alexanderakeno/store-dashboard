@@ -54,3 +54,13 @@ test("one SOH only: the sales after it, no unexplained change", () => {
   assert.deepEqual(rows.map((r) => [r.article, r.date, r.close]), [[B, "2026-11-22", 2], [A, "2026-11-25", 5]]);
   assert.equal(summarize(rows).outNotSales, 0);
 });
+
+test("before the first SOH: sales from the first data day, stock counted back (estimate)", () => {
+  const early = [{ date: "2026-11-10", article: A, description: "TRAVEL ADAPTER", qty: 2 }, { date: "2026-11-15", article: "APPOLD1ID/A", description: "IPHONE 15 128GB", qty: 1 }, ...sold];
+  const rows = buildLedger(hist, early, "2026-12-08");
+  const a = rows.filter((r) => r.article === A && r.est).map((r) => [r.date, r.open, r.mv.sales, r.close]);
+  assert.deepEqual(a, [["2026-11-10", 8, -2, 6]]); // SOH 21/11 = 6 → 8 before the sale on 10/11
+  const old = rows.filter((r) => r.article === "APPOLD1ID/A");
+  assert.deepEqual(old.map((r) => [r.date, r.open, r.close, r.est]), [["2026-11-15", 1, 0, true]]); // sold out before the first SOH
+  assert.ok(!rows.some((r) => r.est && r.date >= "2026-11-21"));
+});
