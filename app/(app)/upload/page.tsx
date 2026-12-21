@@ -19,8 +19,6 @@ import { getHistoryList } from "@/lib/services/dashboard";
 import { rpf } from "@/lib/format";
 import { getAccPriceList } from "@/lib/accPrice";
 import { AccPriceImport } from "@/components/modules/AccPriceImport";
-import { StockLedgerImportForm } from "@/components/modules/StockLedgerImportForm";
-import { getStockLedger } from "@/lib/stockLedger";
 
 export default async function UploadPage({ searchParams }: { searchParams: SearchParams }) {
   const p = await loadPage(searchParams);
@@ -36,7 +34,6 @@ export default async function UploadPage({ searchParams }: { searchParams: Searc
     sohError = (e as Error).message;
   }
   const promo = await getSamsungPromo().catch(() => null);
-  const ledger = await getStockLedger().catch(() => null);
   const pwp = await getPwpPromo().catch(() => null);
   let price: Awaited<ReturnType<typeof getPriceList>> = null;
   let priceError: string | null = null;
@@ -109,7 +106,6 @@ export default async function UploadPage({ searchParams }: { searchParams: Searc
         {[
           ["#import", "Data Penjualan"],
           ["#soh", "SOH"],
-          ["#stock-ledger", "Stock Ledger"],
           ["#pricelist-android", "Price List Android"],
           ["#pricelist-apple", "Price List Apple"],
           ["#pricelist-acc", "Price List Aksesoris"],
@@ -164,11 +160,6 @@ export default async function UploadPage({ searchParams }: { searchParams: Searc
       <div id="soh" className="scroll-mt-20">
         <Panel title="Import SOH (Stock On Hand)" desc="Upload PDF Sales Dashboard V6 (halaman Stock On Hand) atau Excel Stock Position Report. Hasilnya tampil di tab SOH." right={soh ? <Link href="/soh" prefetch={false} className="sd-btn">Lihat SOH</Link> : undefined}>
           {isAdmin ? <SohImportForm current={soh?.date ?? null} /> : <p className="text-sm text-slate-500">Hanya admin yang bisa import data.</p>}
-        </Panel>
-      </div>
-      <div id="stock-ledger" className="scroll-mt-20">
-        <Panel title="Import Stock Ledger" desc="Upload PDF Stock Ledger Report (keluar-masuk barang) → Dashboard › Stock Ledger." right={ledger ? <Link href="/stock-ledger" prefetch={false} className="sd-btn">Lihat Ledger</Link> : undefined}>
-          {isAdmin ? <StockLedgerImportForm current={ledger ? { from: ledger.from, to: ledger.to, rows: ledger.rows.length } : null} /> : <p className="text-sm text-slate-500">Hanya admin yang bisa import data.</p>}
         </Panel>
       </div>
       <div id="pricelist" className="scroll-mt-20">
