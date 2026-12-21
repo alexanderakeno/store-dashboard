@@ -1,52 +1,76 @@
-import { LEDGER_COLS, type LedgerCol, type LedgerRow } from "@/types/stockLedger";
+import { addDays } from "@/lib/domain/period";
+import { isNonStock } from "@/lib/domain/nonStock";
+import { LEDGER_COLS, type LedgerCol, type LedgerRow, type SohHistory } from "@/types/stockLedger";
 
-/** What a movement column means for the store. */
-export type MoveKind = "sales" | "terima" | "transfer" | "retur" | "take" | "lain";
+export type MoveKind = LedgerCol;
 
-export const COL_LABEL: Record<LedgerCol, string> = {
-  recdDo: "Terima DO",
-  recdPo: "Terima PO",
-  take: "Stock Take",
-  transfer: "Stock Transfer",
-  issued: "Stock Issued",
-  received: "Stock Received",
-  sales: "Sales",
-  return: "Retur Sales",
-  purchRec: "Purchase Receipt",
-  purchRet: "Retur Supplier",
-  locTransfer: "Pindah Lokasi",
-  billCancel: "Bill Cancel",
-  buyBack: "Buy Back",
-  icc: "ICC",
-  iccRev: "ICC Reversal",
-};
+export const COL_LABEL: Record<LedgerCol, string> = { masuk: "Stok masuk", sales: "Sales", keluar: "Keluar bukan sales" };
+export const KIND_LABEL: Record<MoveKind, string> = { masuk: "Stok masuk (barang datang / transfer masuk)", sales: "Sales", keluar: "Keluar bukan sales (transfer / retur)" };
 
-export const COL_KIND: Record<LedgerCol, MoveKind> = {
-  recdDo: "terima",
-  recdPo: "terima",
-  received: "terima",
-  purchRec: "terima",
-  sales: "sales",
-  return: "sales",
-  billCancel: "sales",
-  transfer: "transfer",
-  issued: "transfer",
-  locTransfer: "transfer",
-  purchRet: "retur",
-  take: "take",
-  buyBack: "lain",
-  icc: "lain",
-  iccRev: "lain",
-};
+/** A Merchandise Report line: qty > 0 sold, qty < 0 returned by the customer. */
+export interface SoldLine {
+  date: string;
+  article: string;
+  description: string;
+  qty: number;
+  brand?: string;
+}
 
-export const KIND_LABEL: Record<MoveKind, string> = {
-  sales: "Sales",
-  terima: "Barang masuk",
-  transfer: "Transfer",
-  retur: "Retur supplier",
-  take: "Stock take",
-  lain: "Lainnya",
-};
+/**
+ * The Stock Ledger from the SOH imports and the sales. An SOH import dated D is the stock at the start
+ * of D (= closing of D-1). Between two imports, each day's sales move the stock; what the sales do not
+ * explain is booked on the day before the next import as "stok masuk" (goods received / transfer in)
+ * or "keluar bukan sales" (transfer to another store, return to supplier, loss). After the last import
+ * the sales of every day up to `today` are shown (no closing SOH yet). Only stock articles (seen in an
+ * SOH) are listed.
+ */
+export function buildLedger(h: SohHistory, sold: SoldLine[], today: string): LedgerRow[] {
+  const snaps = [...h.snapshots].sort((a, b) => a.date.localeCompare(b.date));
+  if (!snaps.length) return [];
+  const stock = new Set(snaps.flatMap((s) => Object.keys(s.qty)));
+  const sales = new Map<string, Map<string, number>>();
+  const desc = new Map<string, string>();
+  for (const l of sold) {
+    const a = l.article.trim().toUpperCase();
+    if (!stock.has(a) || !l.qty || isNonStock({ article: a, description: l.description, brand: l.brand })) continue;
+    const m = sales.get(a) ?? sales.set(a, new Map()).get(a)!;
+    m.set(l.date, (m.get(l.date) ?? 0) + l.qty);
+    if (!desc.has(a)) desc.set(a, l.description);
+  }
+  const name = (a: string) => h.names[a]?.description || desc.get(a) || a;
+  const out: LedgerRow[] = [];
+  for (let i = 0; i < snaps.length; i++) {
+    const s0 = snaps[i];
+    const s1 = snaps[i + 1];
+    const last = s1 ? addDays(s1.date, -1) : today;
+    if (last < s0.date) continue;
+    const days: string[] = [];
+    for (let d = s0.date; d <= last; d = addDays(d, 1)) days.push(d);
+    const arts = new Set([...Object.keys(s0.qty), ...(s1 ? Object.keys(s1.qty) : [])]);
+    for (const [a, m] of sales) if ([...m.keys()].some((d) => d >= s0.date && d <= last)) arts.add(a);
+    for (const a of arts) {
+      let bal = s0.qty[a] ?? 0;
+      const m = sales.get(a);
+      let lastRow: LedgerRow | null = null;
+      for (const d of days) {
+        const q = m?.get(d);
+        if (!q) continue;
+        lastRow = { date: d, article: a, name: name(a), open: bal, mv: { masuk: 0, sales: -q, keluar: 0 }, close: bal - q };
+        out.push(lastRow);
+        bal -= q;
+      }
+      if (!s1) continue;
+      const diff = (s1.qty[a] ?? 0) - bal;
+      if (!diff) continue;
+      const row: LedgerRow = lastRow && lastRow.date === last ? lastRow : { date: last, article: a, name: name(a), open: bal, mv: { masuk: 0, sales: 0, keluar: 0 }, close: bal };
+      if (row !== lastRow) out.push(row);
+      if (diff > 0) row.mv.masuk += diff;
+      else row.mv.keluar += diff;
+      row.close += diff;
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.article.localeCompare(b.article));
+}
 
 export interface Movement {
   date: string;
@@ -59,59 +83,51 @@ export interface Movement {
   after: number;
 }
 
-/** Ledger rows → one movement per non-zero column, the running balance per article. Newest first. */
+/** Ledger rows → one movement per non-zero column, with the running balance. Newest first. */
 export function movements(rows: LedgerRow[]): Movement[] {
   const out: Movement[] = [];
-  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.article.localeCompare(b.article) || a.lot.localeCompare(b.lot));
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.article.localeCompare(b.article));
   for (const r of sorted) {
     let bal = r.open;
     for (const c of LEDGER_COLS) {
       const q = r.mv[c];
       if (!q) continue;
       bal += q;
-      out.push({ date: r.date, article: r.article, name: r.name, col: c, kind: COL_KIND[c], qty: q, after: bal });
+      out.push({ date: r.date, article: r.article, name: r.name, col: c, kind: c, qty: q, after: bal });
     }
   }
   return out.reverse();
 }
 
-/** Stock out that is not a sale (transfer to another store, return to supplier, stock take loss, …). */
-export const outNotSales = (m: Pick<Movement, "kind" | "qty">) => m.qty < 0 && m.kind !== "sales";
+/** Stock out that is not a sale (transfer to another store, return to supplier, loss). */
+export const outNotSales = (m: Pick<Movement, "kind" | "qty">) => m.kind === "keluar" && m.qty < 0;
 
 export interface LedgerSummary {
   articles: number;
   open: number;
   close: number;
   byKind: Record<MoveKind, number>;
-  /** Pcs out without a sale. */
   outNotSales: number;
 }
 
-/** Stock at the start (first row's opening per article) and end (last row's closing) of the rows, and the net per kind. */
+/** Stock at the start (first row's opening per article) and end (last row's closing), and the net per kind. */
 export function summarize(rows: LedgerRow[]): LedgerSummary {
   const first = new Map<string, LedgerRow>();
   const last = new Map<string, LedgerRow>();
-  const byKind: Record<MoveKind, number> = { sales: 0, terima: 0, transfer: 0, retur: 0, take: 0, lain: 0 };
-  let ns = 0;
+  const byKind: Record<MoveKind, number> = { masuk: 0, sales: 0, keluar: 0 };
   for (const r of rows) {
-    const k = `${r.article}|${r.lot}`;
-    const f = first.get(k);
-    if (!f || r.date < f.date) first.set(k, r);
-    const l = last.get(k);
-    if (!l || r.date > l.date) last.set(k, r);
-    for (const c of LEDGER_COLS) {
-      const q = r.mv[c];
-      if (!q) continue;
-      byKind[COL_KIND[c]] += q;
-      if (outNotSales({ kind: COL_KIND[c], qty: q })) ns += -q;
-    }
+    const f = first.get(r.article);
+    if (!f || r.date < f.date) first.set(r.article, r);
+    const l = last.get(r.article);
+    if (!l || r.date >= l.date) last.set(r.article, r);
+    for (const c of LEDGER_COLS) byKind[c] += r.mv[c];
   }
   return {
-    articles: new Set(rows.map((r) => r.article)).size,
+    articles: first.size,
     open: [...first.values()].reduce((a, r) => a + r.open, 0),
     close: [...last.values()].reduce((a, r) => a + r.close, 0),
     byKind,
-    outNotSales: ns,
+    outNotSales: Math.abs(byKind.keluar),
   };
 }
 
@@ -136,17 +152,7 @@ export function perArticle(rows: LedgerRow[]): ArticleSum[] {
     .sort((a, b) => b.outNotSales - a.outNotSales || a.byKind.sales - b.byKind.sales || a.name.localeCompare(b.name));
 }
 
-/**
- * An import replaces what is stored for its period, for the articles it lists (a report of one brand
- * leaves the other brands alone). Rows outside the period are kept.
- */
-export function mergeLedger(old: LedgerRow[], fresh: LedgerRow[], from: string, to: string): LedgerRow[] {
-  const arts = new Set(fresh.map((r) => r.article));
-  const keep = old.filter((r) => r.date < from || r.date > to || !arts.has(r.article));
-  return [...keep, ...fresh].sort((a, b) => a.date.localeCompare(b.date) || a.article.localeCompare(b.article) || a.lot.localeCompare(b.lot));
-}
-
-/** Rows in [from, to] whose article or name contains the search text. */
+/** Rows in [from, to] whose article or name contains every search word. */
 export function filterRows(rows: LedgerRow[], o: { from: string; to: string; q?: string; articles?: Set<string> | null }): LedgerRow[] {
   const words = (o.q ?? "").toUpperCase().split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
