@@ -10,6 +10,7 @@ import type { MerchLine } from "@/types/domain";
 import { parseAccFocus, parseDashTarget, parsePromo, parseTracker } from "@/lib/parsers/extras";
 import { generateExtras, generateMonth } from "./generate";
 import type { SohSnapshot } from "@/types/soh";
+import type { LedgerRow, StockLedger } from "@/types/stockLedger";
 import type { SamsungPromo } from "@/types/samsungPromo";
 import type { PwpPromo } from "@/types/pwpPromo";
 import type { BankPromo, BankPromoLetter } from "@/types/bankPromo";
@@ -159,6 +160,14 @@ export class FixtureSource implements DataSource {
   }
   async getSamsungPromo() {
     return store().samsungPromo;
+  }
+  async getStockLedger() {
+    const g = globalThis as unknown as { __ledger?: StockLedger };
+    return g.__ledger ?? null;
+  }
+  async saveStockLedger(rows: LedgerRow[], by: string) {
+    const dates = rows.map((x) => x.date).sort();
+    (globalThis as unknown as { __ledger?: StockLedger }).__ledger = rows.length ? { rows, from: dates[0], to: dates[dates.length - 1], updatedAt: new Date().toISOString(), updatedBy: by } : undefined;
   }
   async getAiCache(keys: string[]) {
     const c = ((globalThis as unknown as { __aiCache?: Record<string, unknown> }).__aiCache ??= {});
