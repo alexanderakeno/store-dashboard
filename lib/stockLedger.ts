@@ -1,12 +1,58 @@
 import "server-only";
 import { cached, shared } from "@/lib/cache";
 import { dataSource } from "@/lib/repositories";
-import type { StockLedger } from "@/types/stockLedger";
+import { appConfig } from "@/config/app";
+import { addDays, todayIn } from "@/lib/domain/period";
+import { buildLedger, type SoldLine } from "@/lib/domain/stockLedger";
+import { getMonths, getMonthSnapshot } from "@/lib/services/dashboard";
+import { getSoh } from "@/lib/soh";
+import type { LedgerRow, SohHistory } from "@/types/stockLedger";
 
-/** The ledger changes only on import (which expires the "stockledger" tag). */
-const TTL_SEC = 120;
+/** Snapshots kept: ~4 months of daily SOH imports. */
+export const SOH_HISTORY_KEEP = 120;
 
-export async function getStockLedger(): Promise<StockLedger | null> {
-  const { value } = await cached("stockledger:latest", TTL_SEC * 1000, () => shared(["stockledger", "latest"], ["stockledger"], TTL_SEC, () => dataSource().getStockLedger()));
+/** The SOH history changes only on an SOH import (which expires the "soh" tag). */
+export async function getSohHistory(): Promise<SohHistory> {
+  const { value } = await cached("soh:history", 60_000, () => shared(["soh", "history"], ["soh"], 60, () => dataSource().getSohHistory()));
   return value;
+}
+
+export interface Ledger {
+  rows: LedgerRow[];
+  /** SOH import dates used. */
+  snapshots: string[];
+  names: SohHistory["names"];
+  today: string;
+}
+
+/**
+ * The Stock Ledger: SOH history (the current SOH counts as a snapshot too, so the ledger starts the
+ * day this feature went live) + Merchandise Report sales of the months it covers.
+ */
+export async function getLedger(): Promise<Ledger> {
+  const today = todayIn(appConfig().timeZone);
+  const [hist, soh] = await Promise.all([getSohHistory(), getSoh().catch(() => null)]);
+  const snapshots = [...hist.snapshots];
+  const names = { ...hist.names };
+  if (soh) {
+    const d = soh.date ?? today;
+    if (!snapshots.some((s) => s.date === d)) {
+      const qty: Record<string, number> = {};
+      for (const x of soh.items) qty[x.article] = (qty[x.article] ?? 0) + x.qty;
+      snapshots.push({ date: d, qty });
+    }
+    for (const x of soh.items) names[x.article] ??= { category: x.category, description: x.description };
+  }
+  snapshots.sort((a, b) => a.date.localeCompare(b.date));
+  if (!snapshots.length) return { rows: [], snapshots: [], names, today };
+  const registered = new Set((await getMonths().catch(() => [])).map((m) => m.month));
+  const months: string[] = [];
+  for (let d = snapshots[0].date.slice(0, 7) + "-01"; d.slice(0, 7) <= today.slice(0, 7); d = addDays(d.slice(0, 7) + "-28", 7).slice(0, 7) + "-01") months.push(d.slice(0, 7));
+  const sold: SoldLine[] = [];
+  for (const m of months) {
+    if (!registered.has(m)) continue;
+    const snap = await getMonthSnapshot(m).catch(() => null);
+    for (const l of snap?.merch ?? []) sold.push({ date: l.date, article: l.article, description: l.description, qty: l.qty, brand: l.brand });
+  }
+  return { rows: buildLedger({ snapshots, names }, sold, today), snapshots: snapshots.map((s) => s.date), names, today };
 }
