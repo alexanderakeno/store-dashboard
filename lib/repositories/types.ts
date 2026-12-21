@@ -1,4 +1,4 @@
-import type { LedgerRow, StockLedger } from "@/types/stockLedger";
+import type { SohHistory } from "@/types/stockLedger";
 import type { BusinessRules } from "@/config/business";
 import type { ControlSheetData } from "@/lib/parsers/controlSheet";
 import type { ISODate, MerchLine, MonthKey, StoreTarget, TrafficEntry } from "@/types/domain";
@@ -158,10 +158,10 @@ export interface DataSource {
   getSamsungPromo(): Promise<SamsungPromo | null>;
   /** Replaces the stored Samsung promo. */
   saveSamsungPromo(promo: Omit<SamsungPromo, "updatedAt" | "updatedBy">, by: string): Promise<void>;
-  /** Imported Stock Ledger Report rows (null = never imported). */
-  getStockLedger(): Promise<StockLedger | null>;
-  /** Replaces the stored ledger rows. */
-  saveStockLedger(rows: LedgerRow[], by: string): Promise<void>;
+  /** Stock per article of every SOH import (one snapshot per date) — the source of the Stock Ledger. */
+  getSohHistory(): Promise<SohHistory>;
+  /** Stores (or replaces) the snapshot of one date; the oldest dates beyond `keep` are dropped. */
+  saveSohHistory(date: string, items: Array<{ article: string; category: string; description: string; qty: number }>, keep: number): Promise<void>;
   /** What the AI read per promo picture (key = hash of the picture), shared by every device. */
   getAiCache(keys: string[]): Promise<Record<string, unknown>>;
   /** Adds / replaces AI results; only the newest few hundred are kept. */
