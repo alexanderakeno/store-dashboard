@@ -1,3 +1,4 @@
+import type { LedgerRow, StockLedger } from "@/types/stockLedger";
 import type { BusinessRules } from "@/config/business";
 import type { ControlSheetData } from "@/lib/parsers/controlSheet";
 import type { ISODate, MerchLine, MonthKey, StoreTarget, TrafficEntry } from "@/types/domain";
@@ -157,6 +158,10 @@ export interface DataSource {
   getSamsungPromo(): Promise<SamsungPromo | null>;
   /** Replaces the stored Samsung promo. */
   saveSamsungPromo(promo: Omit<SamsungPromo, "updatedAt" | "updatedBy">, by: string): Promise<void>;
+  /** Imported Stock Ledger Report rows (null = never imported). */
+  getStockLedger(): Promise<StockLedger | null>;
+  /** Replaces the stored ledger rows. */
+  saveStockLedger(rows: LedgerRow[], by: string): Promise<void>;
   /** What the AI read per promo picture (key = hash of the picture), shared by every device. */
   getAiCache(keys: string[]): Promise<Record<string, unknown>>;
   /** Adds / replaces AI results; only the newest few hundred are kept. */
