@@ -2,18 +2,18 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { EmptyBlock, PageIntro, Panel, Stat } from "@/components/kit";
 import { LedgerExcel } from "@/components/modules/LedgerExcel";
+import type { PdfLedgerRow } from "@/components/modules/ledgerPdf";
 import { appConfig } from "@/config/app";
 import { requireSession } from "@/lib/auth/session";
-import { addDays, todayIn } from "@/lib/domain/period";
+import { addDays } from "@/lib/domain/period";
 import { COL_LABEL, KIND_LABEL, categoryOf, filterRows, movements, outNotSales, perArticle, summarize, type MoveKind, type Movement } from "@/lib/domain/stockLedger";
 import { dmy, num } from "@/lib/format";
 import { getMonthLines } from "@/lib/services/dashboard";
-import { getSoh } from "@/lib/soh";
-import { getStockLedger } from "@/lib/stockLedger";
+import { getLedger } from "@/lib/stockLedger";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
-const TONE: Record<MoveKind, string> = { sales: "red", terima: "green", transfer: "amber", retur: "violet", take: "blue", lain: "slate" };
+const TONE: Record<MoveKind, string> = { sales: "red", masuk: "green", keluar: "amber" };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ROW_LIMIT = 300;
 const sign = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0");
@@ -25,15 +25,15 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
   const q: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) if (typeof v === "string") q[k] = v.trim();
   const code = appConfig().storeCode || "STORE";
-  const ledger = await getStockLedger().catch(() => null);
+  const ledger = await getLedger();
   const intro = (desc: string) => <PageIntro eyebrow={code} title="Stock Ledger" desc={desc} actions={<Link href="/soh" prefetch={false} className="sd-btn">SOH</Link>} />;
-  if (!ledger) {
+  if (!ledger.snapshots.length) {
     return (
       <div className="sd-content">
         {intro("Keluar–masuk barang per artikel: sales, barang datang, transfer, retur, stock take.")}
         <Panel>
           <EmptyBlock title="Stock Ledger">
-            Belum ada data. Upload PDF Stock Ledger Report di <Link href="/upload#stock-ledger" className="font-bold underline">Data Upload → Import Stock Ledger</Link>.
+            Belum ada SOH. Upload SOH di <Link href="/upload#soh" className="font-bold underline">Data Upload → Import SOH</Link> — setiap upload SOH jadi titik stok Stock Ledger.
           </EmptyBlock>
         </Panel>
       </div>
@@ -41,13 +41,13 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
   }
 
   // period: default the last 30 days of the data
-  const to = DATE.test(q.to ?? "") ? q.to : ledger.to ?? todayIn(appConfig().timeZone);
-  const from = DATE.test(q.from ?? "") ? q.from : addDays(to, -29) < (ledger.from ?? to) ? ledger.from ?? to : addDays(to, -29);
+  const first = ledger.snapshots[0];
+  const to = DATE.test(q.to ?? "") ? q.to : ledger.today;
+  const from = DATE.test(q.from ?? "") ? q.from : addDays(to, -29) < first ? first : addDays(to, -29);
   const kind = (Object.keys(KIND_LABEL) as MoveKind[]).includes(q.t as MoveKind) ? (q.t as MoveKind) : null;
   const onlyOut = q.x === "1";
 
-  const soh = await getSoh().catch(() => null);
-  const sohCat = new Map((soh?.items ?? []).map((x) => [x.article, x.category]));
+  const sohCat = new Map(Object.entries(ledger.names).map(([a, n]) => [a, n.category]));
   const cats = [...new Set(ledger.rows.map((r) => categoryOf(r.article, sohCat)))].sort();
   const cat = cats.includes(q.c ?? "") ? q.c : "";
   const catArts = cat ? new Set(ledger.rows.filter((r) => categoryOf(r.article, sohCat) === cat).map((r) => r.article)) : null;
@@ -75,7 +75,7 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
       }
     }
   }
-  const note = (m: Movement) => (m.col === "sales" ? (sales.get(`${m.date}|${m.article}`) ?? []).join(", ") : outNotSales(m) ? "keluar bukan sales" : "");
+  const note = (m: Movement) => (m.col === "sales" ? (sales.get(`${m.date}|${m.article}`) ?? []).join(", ") : m.col === "keluar" ? "transfer ke toko lain / retur — tidak ada di sales" : "barang datang / transfer masuk");
 
   const link = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -83,11 +83,12 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
     for (const [k, v] of Object.entries(base)) if (v) p.set(k, v);
     return `/stock-ledger?${p}`;
   };
+  const pdf = rows.slice(0, 20_000).map((r) => [r.date, r.article, r.name, r.open, r.mv.masuk, r.mv.sales, r.mv.keluar, r.close] as PdfLedgerRow);
   const excel = moves.slice(0, 20_000).map((m) => [dmy(m.date), m.article, m.name, categoryOf(m.article, sohCat), COL_LABEL[m.col], note(m), m.qty, m.after]);
 
   return (
     <div className="sd-content">
-      {intro(`Keluar–masuk barang dari Stock Ledger Report · data ${ledger.from ? dmy(ledger.from) : "?"} – ${ledger.to ? dmy(ledger.to) : "?"} · ${num(ledger.rows.length)} baris.`)}
+      {intro(`Dibaca otomatis dari SOH + Merchandise Report: selisih stok antar upload SOH dibanding sales. ${num(ledger.snapshots.length)} SOH tersimpan (${dmy(first)} – ${dmy(ledger.snapshots[ledger.snapshots.length - 1])}).`)}
 
       <Panel>
         <form method="get" action="/stock-ledger" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]">
@@ -97,11 +98,11 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-black tracking-[.08em] text-slate-500 uppercase">Dari</span>
-            <input type="date" name="from" defaultValue={from} min={ledger.from ?? undefined} max={ledger.to ?? undefined} className="sd-input w-full" />
+            <input type="date" name="from" defaultValue={from} min={first} max={ledger.today} className="sd-input w-full" />
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-black tracking-[.08em] text-slate-500 uppercase">Sampai</span>
-            <input type="date" name="to" defaultValue={to} min={ledger.from ?? undefined} max={ledger.to ?? undefined} className="sd-input w-full" />
+            <input type="date" name="to" defaultValue={to} min={first} max={ledger.today} className="sd-input w-full" />
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-black tracking-[.08em] text-slate-500 uppercase">Kategori</span>
@@ -130,14 +131,16 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
         </div>
       </Panel>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="Stok awal" value={num(sum.open)} sub={dmy(from)} />
-        <Stat label="Barang masuk" tone="green" value={sign(sum.byKind.terima)} sub="terima PO / DO" />
-        <Stat label="Sales" tone="rose" value={sign(sum.byKind.sales)} sub="terjual (net retur)" />
-        <Stat label="Transfer" tone="amber" value={sign(sum.byKind.transfer)} sub="ke / dari toko lain" />
-        <Stat label="Retur · Stock take" tone="violet" value={sign(sum.byKind.retur + sum.byKind.take + sum.byKind.lain)} sub="retur supplier, selisih SO" />
+        <Stat label="Stok masuk" tone="green" value={sign(sum.byKind.masuk)} sub="barang datang / transfer masuk" />
+        <Stat label="Sales" tone="rose" value={sign(sum.byKind.sales)} sub="terjual (net retur customer)" />
+        <Stat label="Keluar bukan sales" tone="amber" value={sign(sum.byKind.keluar)} sub="transfer / retur supplier" />
         <Stat label="Stok akhir" tone="blue" value={num(sum.close)} sub={`${dmy(to)} · ${num(sum.articles)} artikel`} />
       </div>
+      <p className="text-xs text-slate-500">
+        Cara baca: SOH tanggal D = stok awal hari D. Selisih stok sampai SOH berikutnya yang tidak dijelaskan sales dicatat sebagai <b>stok masuk</b> atau <b>keluar bukan sales</b> di hari sebelum SOH berikutnya. Upload SOH setiap hari supaya tanggalnya tepat.
+      </p>
 
       {single && (
         <Panel title="Kartu stok artikel" desc={`${single.name} · ${single.article}`}>
@@ -162,7 +165,7 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
           {single.outNotSales > 0 && (
             <p className="mt-3 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <span><b>{num(single.outNotSales)} pcs keluar bukan dari sales</b> (transfer / retur / stock take). Cek bukti transfer atau berita acara SO.</span>
+              <span><b>{num(single.outNotSales)} pcs keluar bukan dari sales</b> (transfer ke toko lain / retur supplier / selisih). Cek bukti transfer atau retur.</span>
             </p>
           )}
         </Panel>
@@ -173,19 +176,17 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
           <div className="sd-table-wrap">
             <table className="sd-table">
               <thead>
-                <tr><th>Artikel</th><th className="text-right">Awal</th><th className="text-right">Masuk</th><th className="text-right">Sales</th><th className="text-right">Transfer</th><th className="text-right">Retur/SO</th><th className="text-right">Akhir</th><th className="text-right">Keluar bukan sales</th></tr>
+                <tr><th>Artikel</th><th className="text-right">Awal</th><th className="text-right">Masuk</th><th className="text-right">Sales</th><th className="text-right">Keluar bukan sales</th><th className="text-right">Akhir</th></tr>
               </thead>
               <tbody>
                 {arts.slice(0, 100).map((a) => (
                   <tr key={a.article}>
                     <td className="!whitespace-normal"><Link href={link({ q: a.article })} prefetch={false} className="font-bold hover:underline">{a.name}</Link><div className="text-xs text-slate-500">{a.article} · {categoryOf(a.article, sohCat)}</div></td>
                     <td className="text-right">{num(a.open)}</td>
-                    <td className="text-right text-emerald-600">{a.byKind.terima ? sign(a.byKind.terima) : "–"}</td>
+                    <td className="text-right text-emerald-600">{a.byKind.masuk ? sign(a.byKind.masuk) : "–"}</td>
                     <td className="text-right text-rose-600">{a.byKind.sales ? sign(a.byKind.sales) : "–"}</td>
-                    <td className="text-right text-amber-600">{a.byKind.transfer ? sign(a.byKind.transfer) : "–"}</td>
-                    <td className="text-right text-violet-600">{a.byKind.retur + a.byKind.take + a.byKind.lain ? sign(a.byKind.retur + a.byKind.take + a.byKind.lain) : "–"}</td>
+                    <td className="text-right">{a.outNotSales ? <span className="sd-badge amber">{sign(-a.outNotSales)}</span> : "–"}</td>
                     <td className="text-right font-bold">{num(a.close)}</td>
-                    <td className="text-right">{a.outNotSales ? <span className="sd-badge red">{num(a.outNotSales)} pcs</span> : "–"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -195,7 +196,7 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
         </Panel>
       )}
 
-      <Panel title="Pergerakan stok" desc={`${num(moves.length)} pergerakan${moves.length > ROW_LIMIT ? ` · tampil ${ROW_LIMIT} terbaru (semua ada di Excel)` : ""}`} right={<LedgerExcel rows={excel} name={`Stock Ledger ${dmy(from).replace(/\//g, "-")} sd ${dmy(to).replace(/\//g, "-")}`} />}>
+      <Panel title="Pergerakan stok" desc={`${num(moves.length)} pergerakan${moves.length > ROW_LIMIT ? ` · tampil ${ROW_LIMIT} terbaru (semua ada di Excel)` : ""}`} right={<LedgerExcel rows={excel} pdf={pdf} from={from} to={to} store={appConfig().storeName || code} company="PT. MITRA ADIPERKASA Tbk" name={`Stock Ledger ${dmy(from).replace(/\//g, "-")} sd ${dmy(to).replace(/\//g, "-")}`} />}>
         {moves.length === 0 ? (
           <div><EmptyBlock title="Tidak ada pergerakan" need={false}>Tidak ada pergerakan stok untuk filter ini.</EmptyBlock></div>
         ) : (

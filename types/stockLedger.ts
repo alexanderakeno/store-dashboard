@@ -1,26 +1,26 @@
 import type { ISODate } from "@/types/domain";
 
-/** Movement columns of the Stock Ledger Report, in print order. */
-export const LEDGER_COLS = ["recdDo", "recdPo", "take", "transfer", "issued", "received", "sales", "return", "purchRec", "purchRet", "locTransfer", "billCancel", "buyBack", "icc", "iccRev"] as const;
+/** Movement columns of the Stock Ledger, in print order. */
+export const LEDGER_COLS = ["masuk", "sales", "keluar"] as const;
 export type LedgerCol = (typeof LEDGER_COLS)[number];
 
-/** One article · lot · date of the Stock Ledger Report. */
+/**
+ * One article · one day of the Stock Ledger, built from the SOH imports and the Merchandise Report:
+ * `sales` = units sold that day (negative; a customer return is positive), `masuk` / `keluar` =
+ * the stock change between two SOH imports that the sales do not explain (goods received / transfer
+ * to another store or return to supplier).
+ */
 export interface LedgerRow {
   date: ISODate;
   article: string;
   name: string;
-  lot: string;
   open: number;
   mv: Record<LedgerCol, number>;
   close: number;
 }
 
-/** Stored ledger (tab APP_StockLedger): every imported row plus the dates covered by the imports. */
-export interface StockLedger {
-  rows: LedgerRow[];
-  /** Earliest / latest date covered by any import (the report periods). */
-  from: ISODate | null;
-  to: ISODate | null;
-  updatedAt: string;
-  updatedBy: string;
+/** Every SOH import kept per date (stock per article) + the last known category / description of each article. */
+export interface SohHistory {
+  snapshots: Array<{ date: ISODate; qty: Record<string, number> }>;
+  names: Record<string, { category: string; description: string }>;
 }

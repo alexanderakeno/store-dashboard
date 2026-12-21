@@ -11,7 +11,7 @@ import type { MerchLine } from "@/types/domain";
 import { parseAccFocus, parseDashTarget, parsePicAcc, parsePromo, parseStaffNotes, parseTracker, parseTrackerSummary, parseTrafficTab } from "@/lib/parsers/extras";
 import type { MonthExtras } from "@/types/extras";
 import type { SohSnapshot } from "@/types/soh";
-import { LEDGER_COLS, type LedgerCol, type LedgerRow, type StockLedger } from "@/types/stockLedger";
+import type { SohHistory } from "@/types/stockLedger";
 import type { PriceItem, PriceKind, PriceList } from "@/types/pricelist";
 import type { PriceListInput } from "../types";
 import type { AccPriceItem, AccPriceList } from "@/types/accPrice";
@@ -52,7 +52,7 @@ export const MASTER_TABS = {
   stokanLog: { name: "APP_StokanLog", header: ["session", "id", "ts", "nik", "name", "article", "code", "kind", "value", "phase"] },
   samsungPromo: { name: "APP_SamsungPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
   pwpPromo: { name: "APP_PwpPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
-  stockLedger: { name: "APP_StockLedger", header: ["date", "article", "name", "lot", "open", "moves", "close", "updatedAt", "updatedBy"] },
+  sohHistory: { name: "APP_SohHistory", header: ["date", "part", "data", "updatedAt"] },
   aiCache: { name: "APP_AiCache", header: ["key", "data", "updatedAt"] },
   bankPromo: { name: "APP_BankPromo", header: ["id", "data", "source", "updatedAt", "updatedBy"] },
 } as const;
@@ -536,32 +536,40 @@ export class SheetsSource implements DataSource {
       ...p.sheets.map((x) => row("sheet", x)),
     ]);
   }
-  /** One row per date · article · lot; the 15 movement columns as "a|b|c…" in `moves`. */
-  async getStockLedger(): Promise<StockLedger | null> {
-    const rows: LedgerRow[] = [];
-    let updatedAt = "";
-    let updatedBy = "";
-    for (const r of await this.rows("stockLedger")) {
-      const date = parseDate(r.date);
-      const article = normalizeText(r.article);
-      if (!date || !article) continue;
-      const m = String(r.moves ?? "").split("|").map(Number);
-      const mv = {} as Record<LedgerCol, number>;
-      LEDGER_COLS.forEach((c, i) => (mv[c] = Number.isFinite(m[i]) ? m[i] : 0));
-      rows.push({ date, article, name: normalizeText(r.name), lot: normalizeText(r.lot), open: parseNumber(r.open), mv, close: parseNumber(r.close) });
-      if (normalizeText(r.updatedAt) > updatedAt) {
-        updatedAt = normalizeText(r.updatedAt);
-        updatedBy = normalizeText(r.updatedBy);
+  /**
+   * SOH snapshots: per date, rows "part 0, 1, …" holding "ARTICLE=qty;…" (split to stay under the
+   * 50k-character cell limit); date "names" holds "ARTICLE\tcategory\tdescription\n…" for every article seen.
+   */
+  async getSohHistory(): Promise<SohHistory> {
+    const byDate = new Map<string, string[]>();
+    const names: string[] = [];
+    for (const r of await this.rows("sohHistory")) {
+      const key = normalizeText(r.date);
+      const data = String(r.data ?? "");
+      if (key === "names") names.push(data);
+      else {
+        const d = parseDate(r.date);
+        if (d) (byDate.get(d) ?? byDate.set(d, []).get(d)!).push(data);
       }
     }
-    if (!rows.length) return null;
-    const dates = rows.map((x) => x.date).sort();
-    return { rows, from: dates[0], to: dates[dates.length - 1], updatedAt, updatedBy };
+    return decodeHistory(byDate, names.join("\n"));
   }
 
-  async saveStockLedger(rows: LedgerRow[], by: string): Promise<void> {
+  async saveSohHistory(date: string, items: Array<{ article: string; category: string; description: string; qty: number }>, keep: number): Promise<void> {
+    const old = await this.getSohHistory();
+    const snaps = old.snapshots.filter((s) => s.date !== date);
+    const qty: Record<string, number> = {};
+    for (const x of items) qty[x.article] = (qty[x.article] ?? 0) + x.qty;
+    snaps.push({ date, qty });
+    snaps.sort((a, b) => a.date.localeCompare(b.date));
+    const kept = snaps.slice(-keep);
+    const names = { ...old.names };
+    for (const x of items) names[x.article] = { category: x.category, description: x.description };
     const now = new Date().toISOString();
-    await this.rewrite("stockLedger", rows.map((x) => [x.date, x.article, x.name, x.lot, x.open, LEDGER_COLS.map((c) => x.mv[c]).join("|"), x.close, now, by]));
+    const out: unknown[][] = [];
+    for (const s of kept) chunks(Object.entries(s.qty).map(([a, q]) => `${a}=${q}`), ";").forEach((c, i) => out.push([s.date, i, c, now]));
+    chunks(Object.entries(names).map(([a, n]) => `${a}\t${n.category}\t${n.description}`.replace(/\n/g, " ")), "\n").forEach((c, i) => out.push(["names", i, c, now]));
+    await this.rewrite("sohHistory", out);
   }
 
   async getAiCache(keys: string[]): Promise<Record<string, unknown>> {
@@ -865,4 +873,38 @@ function toRecord(r: Record<string, unknown>): AppRecord | null {
     data = JSON.parse(String(r.data || "{}"));
   } catch {}
   return { kind, date, key: normalizeText(r.key), data, updatedAt: normalizeText(r.updatedAt), updatedBy: normalizeText(r.updatedBy) };
+}
+
+/** Joins parts with `sep` in strings of at most ~45k characters (a Sheets cell holds 50k). */
+function chunks(parts: string[], sep: string, max = 45_000): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const p of parts) {
+    if (cur && cur.length + sep.length + p.length > max) {
+      out.push(cur);
+      cur = "";
+    }
+    cur = cur ? cur + sep + p : p;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+function decodeHistory(byDate: Map<string, string[]>, names: string): SohHistory {
+  const snapshots = [...byDate.entries()]
+    .map(([date, parts]) => {
+      const qty: Record<string, number> = {};
+      for (const kv of parts.join(";").split(";")) {
+        const i = kv.lastIndexOf("=");
+        if (i > 0) qty[kv.slice(0, i)] = Number(kv.slice(i + 1)) || 0;
+      }
+      return { date, qty };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const n: SohHistory["names"] = {};
+  for (const line of names.split("\n")) {
+    const [a, category, description] = line.split("\t");
+    if (a) n[a] = { category: category ?? "", description: description ?? "" };
+  }
+  return { snapshots, names: n };
 }

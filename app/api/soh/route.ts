@@ -7,6 +7,9 @@ import type { SohItem } from "@/types/soh";
 import { getAccPriceList } from "@/lib/accPrice";
 import { accRows } from "@/lib/domain/accPrice";
 import { assignNewBrands } from "@/lib/soPic";
+import { SOH_HISTORY_KEEP } from "@/lib/stockLedger";
+import { appConfig } from "@/config/app";
+import { todayIn } from "@/lib/domain/period";
 
 const MAX_ITEMS = 5_000;
 const str = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -35,6 +38,13 @@ export async function POST(req: Request) {
     });
     const categories = [...new Set(items.map((x) => x.category))];
     await dataSource().saveSoh({ date, categories, items, source: str(b.source, 200) }, s.nik);
+    // every import is also kept per date: the Stock Ledger compares consecutive SOH with the sales
+    let histNote = "";
+    try {
+      await dataSource().saveSohHistory(date ?? todayIn(appConfig().timeZone), items, SOH_HISTORY_KEEP);
+    } catch (e) {
+      histNote = ` · riwayat Stock Ledger gagal disimpan: ${(e as Error).message}`;
+    }
     const qty = items.reduce((a, x) => a + x.qty, 0);
     await dataSource().audit({ nik: s.nik, action: "import.soh", detail: `${date ?? "-"}: ${items.length} artikel, qty ${qty}` }).catch(() => {});
     invalidate("soh:");
@@ -48,6 +58,6 @@ export async function POST(req: Request) {
     } catch {
       // the SOH is saved; the PIC setup is a convenience
     }
-    return NextResponse.json({ ok: true, message: `${items.length} artikel · ${categories.length} kategori · total qty ${qty}${picNote}` });
+    return NextResponse.json({ ok: true, message: `${items.length} artikel · ${categories.length} kategori · total qty ${qty}${picNote}${histNote}` });
   });
 }
