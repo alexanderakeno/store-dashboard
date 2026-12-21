@@ -2,7 +2,7 @@ import "server-only";
 import { cached, shared } from "@/lib/cache";
 import { dataSource } from "@/lib/repositories";
 import { appConfig } from "@/config/app";
-import { addDays, todayIn } from "@/lib/domain/period";
+import { todayIn } from "@/lib/domain/period";
 import { buildLedger, type SoldLine } from "@/lib/domain/stockLedger";
 import { getMonths, getMonthSnapshot } from "@/lib/services/dashboard";
 import { getSoh } from "@/lib/soh";
@@ -23,6 +23,8 @@ export interface Ledger {
   snapshots: string[];
   names: SohHistory["names"];
   today: string;
+  /** First date with data (first sales day of the dashboard, or the first SOH). */
+  start: string;
 }
 
 /**
@@ -44,15 +46,16 @@ export async function getLedger(): Promise<Ledger> {
     for (const x of soh.items) names[x.article] ??= { category: x.category, description: x.description };
   }
   snapshots.sort((a, b) => a.date.localeCompare(b.date));
-  if (!snapshots.length) return { rows: [], snapshots: [], names, today };
-  const registered = new Set((await getMonths().catch(() => [])).map((m) => m.month));
-  const months: string[] = [];
-  for (let d = snapshots[0].date.slice(0, 7) + "-01"; d.slice(0, 7) <= today.slice(0, 7); d = addDays(d.slice(0, 7) + "-28", 7).slice(0, 7) + "-01") months.push(d.slice(0, 7));
+  if (!snapshots.length) return { rows: [], snapshots: [], names, today, start: today };
+  // every month the dashboard has data for (the ledger reaches back to the first one)
+  const registered = (await getMonths().catch(() => [])).map((m) => m.month).sort();
+  const months = registered.filter((m) => m <= today.slice(0, 7));
   const sold: SoldLine[] = [];
   for (const m of months) {
-    if (!registered.has(m)) continue;
     const snap = await getMonthSnapshot(m).catch(() => null);
     for (const l of snap?.merch ?? []) sold.push({ date: l.date, article: l.article, description: l.description, qty: l.qty, brand: l.brand });
   }
-  return { rows: buildLedger({ snapshots, names }, sold, today), snapshots: snapshots.map((s) => s.date), names, today };
+  const rows = buildLedger({ snapshots, names }, sold, today);
+  const start = sold.reduce((a, l) => (l.date < a ? l.date : a), snapshots[0].date);
+  return { rows, snapshots: snapshots.map((s) => s.date), names, today, start };
 }

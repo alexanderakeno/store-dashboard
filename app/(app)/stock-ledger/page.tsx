@@ -41,7 +41,8 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
   }
 
   // period: default the last 30 days of the data
-  const first = ledger.snapshots[0];
+  const first = ledger.start;
+  const firstSoh = ledger.snapshots[0];
   const to = DATE.test(q.to ?? "") ? q.to : ledger.today;
   const from = DATE.test(q.from ?? "") ? q.from : addDays(to, -29) < first ? first : addDays(to, -29);
   const kind = (Object.keys(KIND_LABEL) as MoveKind[]).includes(q.t as MoveKind) ? (q.t as MoveKind) : null;
@@ -60,7 +61,8 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
   const single = arts.length === 1 ? arts[0] : null;
 
   // sales lines of the months in the period → staff · invoice per (date, article)
-  const months = [...new Set([from.slice(0, 7), to.slice(0, 7)])];
+  const months: string[] = [];
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = addDays(`${m}-28`, 7).slice(0, 7)) months.push(m);
   const sales = new Map<string, string[]>();
   if (moves.some((m) => m.col === "sales")) {
     for (const m of months) {
@@ -75,7 +77,7 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
       }
     }
   }
-  const note = (m: Movement) => (m.col === "sales" ? (sales.get(`${m.date}|${m.article}`) ?? []).join(", ") : m.col === "keluar" ? "transfer ke toko lain / retur — tidak ada di sales" : "barang datang / transfer masuk");
+  const note = (m: Movement) => (m.col === "sales" ? (sales.get(`${m.date}|${m.article}`) ?? []).join(", ") + (m.est ? " · saldo estimasi" : "") : m.col === "keluar" ? "transfer ke toko lain / retur — tidak ada di sales" : "barang datang / transfer masuk");
 
   const link = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -88,7 +90,7 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
 
   return (
     <div className="sd-content">
-      {intro(`Dibaca otomatis dari SOH + Merchandise Report: selisih stok antar upload SOH dibanding sales. ${num(ledger.snapshots.length)} SOH tersimpan (${dmy(first)} – ${dmy(ledger.snapshots[ledger.snapshots.length - 1])}).`)}
+      {intro(`Dibaca otomatis dari SOH + Merchandise Report: selisih stok antar upload SOH dibanding sales. Data sejak ${dmy(first)} · ${num(ledger.snapshots.length)} SOH tersimpan (${dmy(firstSoh)} – ${dmy(ledger.snapshots[ledger.snapshots.length - 1])}).`)}
 
       <Panel>
         <form method="get" action="/stock-ledger" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]">
@@ -127,6 +129,8 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
           <Link href={link({ x: onlyOut ? null : "1" })} prefetch={false} className={`sd-btn !text-sm ${onlyOut ? "primary" : ""}`}>
             <AlertTriangle className="size-4" /> Keluar bukan sales{sum.outNotSales ? ` · ${num(sum.outNotSales)} pcs` : ""}
           </Link>
+          <Link href={link({ from: first, to: ledger.today })} prefetch={false} className={`sd-btn !text-sm ${from === first && to === ledger.today ? "primary" : ""}`}>Sejak awal data ({dmy(first)})</Link>
+          <Link href={link({ from: `${ledger.today.slice(0, 7)}-01`, to: ledger.today })} prefetch={false} className="sd-btn !text-sm">Bulan ini</Link>
           {(q.q || cat || kind || onlyOut || q.from || q.to) && <Link href="/stock-ledger" prefetch={false} className="sd-btn !text-sm">Reset filter</Link>}
         </div>
       </Panel>
@@ -139,7 +143,7 @@ export default async function StockLedgerPage({ searchParams }: { searchParams: 
         <Stat label="Stok akhir" tone="blue" value={num(sum.close)} sub={`${dmy(to)} · ${num(sum.articles)} artikel`} />
       </div>
       <p className="text-xs text-slate-500">
-        Cara baca: SOH tanggal D = stok awal hari D. Selisih stok sampai SOH berikutnya yang tidak dijelaskan sales dicatat sebagai <b>stok masuk</b> atau <b>keluar bukan sales</b> di hari sebelum SOH berikutnya. Upload SOH setiap hari supaya tanggalnya tepat.
+        Cara baca: SOH tanggal D = stok awal hari D. Selisih stok sampai SOH berikutnya yang tidak dijelaskan sales dicatat sebagai <b>stok masuk</b> atau <b>keluar bukan sales</b> di hari sebelum SOH berikutnya. Upload SOH setiap hari supaya tanggalnya tepat. Sebelum SOH pertama ({dmy(firstSoh)}) yang tercatat hanya sales; saldo stok dihitung mundur dari SOH itu (estimasi — barang datang / transfer di masa itu tidak diketahui).
       </p>
 
       {single && (

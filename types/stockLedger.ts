@@ -17,6 +17,8 @@ export interface LedgerRow {
   open: number;
   mv: Record<LedgerCol, number>;
   close: number;
+  /** Before the first SOH: stock counted back from it with the sales only (receipts / transfers unknown). */
+  est?: boolean;
 }
 
 /** Every SOH import kept per date (stock per article) + the last known category / description of each article. */
