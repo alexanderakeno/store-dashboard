@@ -11,6 +11,7 @@ import type { MerchLine } from "@/types/domain";
 import { parseAccFocus, parseDashTarget, parsePicAcc, parsePromo, parseStaffNotes, parseTracker, parseTrackerSummary, parseTrafficTab } from "@/lib/parsers/extras";
 import type { MonthExtras } from "@/types/extras";
 import type { SohSnapshot } from "@/types/soh";
+import { LEDGER_COLS, type LedgerCol, type LedgerRow, type StockLedger } from "@/types/stockLedger";
 import type { PriceItem, PriceKind, PriceList } from "@/types/pricelist";
 import type { PriceListInput } from "../types";
 import type { AccPriceItem, AccPriceList } from "@/types/accPrice";
@@ -51,6 +52,7 @@ export const MASTER_TABS = {
   stokanLog: { name: "APP_StokanLog", header: ["session", "id", "ts", "nik", "name", "article", "code", "kind", "value", "phase"] },
   samsungPromo: { name: "APP_SamsungPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
   pwpPromo: { name: "APP_PwpPromo", header: ["kind", "data", "source", "updatedAt", "updatedBy"] },
+  stockLedger: { name: "APP_StockLedger", header: ["date", "article", "name", "lot", "open", "moves", "close", "updatedAt", "updatedBy"] },
   aiCache: { name: "APP_AiCache", header: ["key", "data", "updatedAt"] },
   bankPromo: { name: "APP_BankPromo", header: ["id", "data", "source", "updatedAt", "updatedBy"] },
 } as const;
@@ -534,6 +536,34 @@ export class SheetsSource implements DataSource {
       ...p.sheets.map((x) => row("sheet", x)),
     ]);
   }
+  /** One row per date · article · lot; the 15 movement columns as "a|b|c…" in `moves`. */
+  async getStockLedger(): Promise<StockLedger | null> {
+    const rows: LedgerRow[] = [];
+    let updatedAt = "";
+    let updatedBy = "";
+    for (const r of await this.rows("stockLedger")) {
+      const date = parseDate(r.date);
+      const article = normalizeText(r.article);
+      if (!date || !article) continue;
+      const m = String(r.moves ?? "").split("|").map(Number);
+      const mv = {} as Record<LedgerCol, number>;
+      LEDGER_COLS.forEach((c, i) => (mv[c] = Number.isFinite(m[i]) ? m[i] : 0));
+      rows.push({ date, article, name: normalizeText(r.name), lot: normalizeText(r.lot), open: parseNumber(r.open), mv, close: parseNumber(r.close) });
+      if (normalizeText(r.updatedAt) > updatedAt) {
+        updatedAt = normalizeText(r.updatedAt);
+        updatedBy = normalizeText(r.updatedBy);
+      }
+    }
+    if (!rows.length) return null;
+    const dates = rows.map((x) => x.date).sort();
+    return { rows, from: dates[0], to: dates[dates.length - 1], updatedAt, updatedBy };
+  }
+
+  async saveStockLedger(rows: LedgerRow[], by: string): Promise<void> {
+    const now = new Date().toISOString();
+    await this.rewrite("stockLedger", rows.map((x) => [x.date, x.article, x.name, x.lot, x.open, LEDGER_COLS.map((c) => x.mv[c]).join("|"), x.close, now, by]));
+  }
+
   async getAiCache(keys: string[]): Promise<Record<string, unknown>> {
     const want = new Set(keys);
     const out: Record<string, unknown> = {};
