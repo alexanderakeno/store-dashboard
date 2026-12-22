@@ -129,8 +129,8 @@ test("paper: 8,5×6 designs print on 8,6×6,1; Oppo also as 9,5×8,5", () => {
 
 test("paper: Oppo 10×8 designs; Reno 16 series & Find X9 Ultra/Pro also 9,5×7,5 (landscape, one per model)", () => {
   const oppo = TICKET_TEMPLATES.filter((t) => t.brand === "Oppo");
-  assert.deepEqual(oppo.filter((t) => t.size.join("x") === "100x80" && !t.paper).map((t) => t.name).sort(), ["Find N5", "Find X10", "Find X9 Pro", "Find X9 Ultra", "Reno 16 5G", "Reno 16F 5G"]);
-  assert.deepEqual(oppo.filter((t) => t.paper?.join("x") === "95x75").map((t) => t.name).sort(), ["Find X9 Pro", "Find X9 Ultra", "Find X9 Ultra + Teleconverter", "Reno 16 5G", "Reno 16 Pro 5G", "Reno 16F 5G"]);
+  assert.deepEqual(oppo.filter((t) => t.size.join("x") === "100x80" && !t.paper).map((t) => t.name).sort(), ["Find N5", "Find X10", "Find X9 Pro", "Find X9 Ultra", "Reno 16 5G", "Reno 16F 5G", "Reno 17F 5G"]);
+  assert.deepEqual(oppo.filter((t) => t.paper?.join("x") === "95x75").map((t) => t.name).sort(), ["Find X9 Pro", "Find X9 Ultra", "Find X9 Ultra + Teleconverter", "Reno 16 5G", "Reno 16 Pro 5G", "Reno 16F 5G", "Reno 17F 5G"]);
   for (const t of oppo.filter((x) => x.paper?.join("x") === "95x75")) {
     // one extra size on the model's card; the design fills the paper (≤ 5 mm white above/below or at the sides)
     assert.ok(t.variantOf && TICKET_TEMPLATES.some((x) => x.id === t.variantOf && !x.variantOf), t.id);
@@ -139,7 +139,7 @@ test("paper: Oppo 10×8 designs; Reno 16 series & Find X9 Ultra/Pro also 9,5×7,
     assert.ok(pw - t.size[0] * k <= 10 && ph - t.size[1] * k <= 10, t.id);
   }
   // the 9,5×7,5 of Reno 16 / 16F and Find X9 Ultra / Pro comes from their 10×8 design
-  for (const id of ["oppo-36-95x75", "oppo-37-95x75", "oppo-40-95x75", "oppo-41-95x75"]) assert.deepEqual(TICKET_TEMPLATES.find((t) => t.id === id)?.size, [100, 80], id);
+  for (const id of ["oppo-36-95x75", "oppo-37-95x75", "oppo-44-95x75", "oppo-40-95x75", "oppo-41-95x75"]) assert.deepEqual(TICKET_TEMPLATES.find((t) => t.id === id)?.size, [100, 80], id);
 });
 
 test("paper: Motorola 15×9,5 designs print on 15×11", () => {
