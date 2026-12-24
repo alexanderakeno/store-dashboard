@@ -56,6 +56,8 @@ export interface TextSlot {
   key: string;
   /** "acc" = matched in the accessories price list (Apple Pencil, Magic Keyboard, …) instead of the template's. */
   list?: "acc";
+  /** SAP article of one colour: only price list rows carrying it are used (same name, different price per colour). */
+  article?: string;
   label: string;
   field: "price" | "monthly";
   /** Value printed in the design (the monthly amount for a monthly slot). */
