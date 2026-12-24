@@ -554,6 +554,19 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
 .kpi-sheet table.kpi-notes td.wrap { white-space: normal; min-width: 220px; }
 .kpi-sheet-note + .kpi-sheet-note { border-top: 0; padding-top: 0; }
 .kpi-tabs { display: none; }
+/* table 1 on a desktop that is too narrow for 17 full-number columns: amounts in millions, tighter cells, so the
+   whole table (Total · Apple · Android · ACC · VAS) shows without sideways scrolling; wide screens keep full numbers */
+.kpi-sheet { container-type: inline-size; }
+.kpi-sheet .v-jt { display: none; }
+@container (min-width: 641px) and (max-width: 1720px) {
+  .kpi-sheet table.s1 .v-full { display: none; }
+  .kpi-sheet table.s1 .v-jt, .kpi-sheet-bar .v-jt { display: inline; }
+  .kpi-sheet table.s1 { font-size: 12.5px; }
+  .kpi-sheet table.s1 th, .kpi-sheet table.s1 td { padding: 6px 6px; }
+  .kpi-sheet table.s1 thead tr:first-child th { font-size: 12.5px; }
+  .kpi-sheet table.s1 .c-rank { width: 44px; min-width: 44px; }
+  .kpi-sheet table.s1 .c-name { left: 44px; min-width: 0; }
+}
 @media (max-width: 640px) {
   /* full-bleed on phones: the table gets the whole screen width */
   .kpi-sheet { margin-inline: -16px; border-radius: 0; border-left: 0; border-right: 0; }
