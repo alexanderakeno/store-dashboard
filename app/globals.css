@@ -554,19 +554,22 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
 .kpi-sheet table.kpi-notes td.wrap { white-space: normal; min-width: 220px; }
 .kpi-sheet-note + .kpi-sheet-note { border-top: 0; padding-top: 0; }
 .kpi-tabs { display: none; }
-/* table 1 on a desktop that is too narrow for 17 full-number columns: amounts in millions, tighter cells, so the
-   whole table (Total · Apple · Android · ACC · VAS) shows without sideways scrolling; wide screens keep full numbers */
+/* table 1 on a desktop too narrow for 17 full-number columns: a second layout (Target above Pencapaian in one
+   cell, full numbers) so Total · Apple · Android · ACC · VAS all show without sideways scrolling */
 .kpi-sheet { container-type: inline-size; }
-.kpi-sheet .v-jt { display: none; }
+.kpi-sheet table.s1c { display: none; }
+.kpi-sheet table.s1c .tg { font-weight: 600; color: var(--block-text-secondary); font-size: .92em; }
+.kpi-sheet table.s1c thead .tg { color: #ffffffc0; }
+.kpi-sheet table.s1c td { line-height: 1.35; }
 @container (min-width: 641px) and (max-width: 1720px) {
-  .kpi-sheet table.s1 .v-full { display: none; }
-  .kpi-sheet table.s1 .v-jt, .kpi-sheet-bar .v-jt { display: inline; }
-  .kpi-sheet table.s1 { font-size: 12.5px; }
-  .kpi-sheet table.s1 th, .kpi-sheet table.s1 td { padding: 6px 6px; }
-  .kpi-sheet table.s1 thead tr:first-child th { font-size: 12.5px; }
-  .kpi-sheet table.s1 .c-rank { width: 44px; min-width: 44px; }
-  .kpi-sheet table.s1 .c-name { left: 44px; min-width: 0; }
+  .kpi-sheet table.s1 { display: none; }
+  .kpi-sheet table.s1c { display: table; font-size: 12.5px; }
+  .kpi-sheet table.s1c th, .kpi-sheet table.s1c td { padding: 6px 7px; }
+  .kpi-sheet table.s1c thead tr:first-child th { font-size: 12.5px; }
+  .kpi-sheet table.s1c .c-rank { width: 44px; min-width: 44px; }
+  .kpi-sheet table.s1c .c-name { left: 44px; min-width: 0; }
 }
+
 @media (max-width: 640px) {
   /* full-bleed on phones: the table gets the whole screen width */
   .kpi-sheet { margin-inline: -16px; border-radius: 0; border-left: 0; border-right: 0; }
