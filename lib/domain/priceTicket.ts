@@ -5,7 +5,7 @@ import { isTextSlot, type AnySlot, type ResolvedSlot } from "@/types/priceTicket
 
 /** Price list kinds a ticket reads: the phone lists plus the accessories list. */
 export type TicketKind = PriceKind | "acc";
-export type TicketPriceItem = Pick<PriceItem, "name" | "normal" | "promo"> & { kind: TicketKind };
+export type TicketPriceItem = Pick<PriceItem, "name" | "normal" | "promo" | "articles"> & { kind: TicketKind };
 
 /** Accessories price list rows as ticket rows: selling price = "Repricing Cash", normal = the higher SRP. */
 export const accTicketItems = (items: AccPriceItem[]): TicketPriceItem[] =>
@@ -50,7 +50,13 @@ function tokensOf(s: string): string[] {
 }
 
 /** Price list row for a slot: the row with every word of the slot and the fewest other (non-model) words. */
-export function matchRow(slot: Pick<AnySlot, "key" | "canva">, items: TicketPriceItem[], kind: TicketKind = "android"): TicketPriceItem | null {
+export function matchRow(slot: Pick<AnySlot, "key" | "canva"> & { article?: string }, items: TicketPriceItem[], kind: TicketKind = "android"): TicketPriceItem | null {
+  // colour-specific slot: only the rows that list its article (when the price list has article codes at all)
+  if (slot.article) {
+    const art = slot.article.toUpperCase();
+    const own = items.filter((r) => r.articles?.some((a) => a.toUpperCase() === art));
+    if (own.length) return matchRow({ key: slot.key, canva: slot.canva }, own, kind);
+  }
   const want = tokensOf(slot.key);
   let best: { row: TicketPriceItem; extra: number } | null = null;
   const designNormal = slot.canva.strike ?? slot.canva.price;
