@@ -199,6 +199,9 @@ export class SheetsSource implements DataSource {
         extras.gr = parseTracker(grids[EXTRA_TABS.tracker], entry.month, "GR");
         extras.nm = parseTracker(grids[EXTRA_TABS.tracker], entry.month, "NM");
         extras.tryOn = parseTrackerSummary(grids[EXTRA_TABS.tracker], "Total Try On");
+        extras.cxSum = parseTrackerSummary(grids[EXTRA_TABS.tracker], "Total CX");
+        extras.grSum = parseTrackerSummary(grids[EXTRA_TABS.tracker], "Total GR");
+        extras.nmSum = parseTrackerSummary(grids[EXTRA_TABS.tracker], "Total New Member");
       }
       if (grids[EXTRA_TABS.monitoring]) extras.staffNotes = parseStaffNotes(grids[EXTRA_TABS.monitoring]);
       if (grids[EXTRA_TABS.promo]) extras.promo = parsePromo(grids[EXTRA_TABS.promo]);
