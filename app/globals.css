@@ -558,7 +558,7 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
    Font and cell padding scale together with the width (padding in em); 13.5px when there is room. */
 .kpi-sheet { container-type: inline-size; }
 @container (min-width: 641px) {
-  .kpi-sheet table.s1 { font-size: min(13.5px, calc(100cqw * var(--s1k, 0.0081))); }
+  .kpi-sheet table.s1 { font-size: min(13.5px, calc(100cqw * var(--s1k, 0.0075))); }
   .kpi-sheet table.s1 th, .kpi-sheet table.s1 td { padding: .5em .55em; }
   .kpi-sheet table.s1 thead tr:first-child th { font-size: 1em; }
   .kpi-sheet table.s1 .c-rank { width: 3.6em; min-width: 3.6em; }
