@@ -54,6 +54,8 @@ const SERVICE_TABS = [...SERVICE_HEAD.map((h) => ({ key: h.key, label: h.short, 
 /** 2026-12-09 → 09/12/2026 like the sheet */
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 const pct0 = (v: number | null) => (v == null ? "–" : `${Math.round(v)}%`);
+/** % Ach cell class: green when on track (ach >= time gone), red when not. */
+const onTrack = (v: number | null, tg: number) => (v == null ? "n p" : v >= tg ? "n p ach-ok" : "n p ach-bad");
 
 export default async function KpiStaffPage({ searchParams }: { searchParams: SearchParams }) {
   const p = await loadPage(searchParams);
@@ -164,8 +166,8 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                   <td className="c-name">{r.name}</td>
                   <td className="n" data-g="total">{full(r.target)}</td>
                   <td className="n" data-g="total">{full(r.actual)}</td>
-                  <td className="n p" data-g="total">{pct0(r.ach)}</td>
-                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p" data-g={c.g}>{pct0(c.ach)}</td>])}
+                  <td className={onTrack(r.ach, tg)} data-g="total">{pct0(r.ach)}</td>
+                  {r.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className={onTrack(c.ach, tg)} data-g={c.g}>{pct0(c.ach)}</td>])}
                 </tr>
               ))}
             </tbody>
@@ -175,8 +177,8 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <td className="c-name">TOTAL STAFF</td>
                 <td className="n" data-g="total">{full(salesFoot.target)}</td>
                 <td className="n" data-g="total">{full(salesFoot.actual)}</td>
-                <td className="n p" data-g="total">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
-                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p" data-g={c.g}>{pct0(ratio(c.actual, c.target))}</td>])}
+                <td className={onTrack(ratio(salesFoot.actual, salesFoot.target), tg)} data-g="total">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
+                {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className={onTrack(ratio(c.actual, c.target), tg)} data-g={c.g}>{pct0(ratio(c.actual, c.target))}</td>])}
               </tr>
             </tfoot>
           </table>

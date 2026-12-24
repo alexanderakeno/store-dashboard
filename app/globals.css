@@ -538,6 +538,10 @@ html.dark .sd-log-acct[aria-current="true"] { border-color: #1e3a8a; background:
 .kpi-sheet td { padding: 7px 10px; white-space: nowrap; border-right: 1px solid var(--block-border); border-bottom: 1px solid var(--block-border); font-weight: 700; }
 .kpi-sheet td.n { text-align: right; font-variant-numeric: tabular-nums; }
 .kpi-sheet td.p { font-weight: 800; }
+.kpi-sheet td.p.ach-ok { color: #16a34a; }
+.kpi-sheet td.p.ach-bad { color: #dc2626; }
+.dark .kpi-sheet td.p.ach-ok { color: #4ade80; }
+.dark .kpi-sheet td.p.ach-bad { color: #f87171; }
 .kpi-sheet tbody tr:nth-child(2n) td { background: color-mix(in srgb, var(--block-text) 5%, var(--block-surface)); }
 .kpi-sheet tbody tr:nth-child(2n+1) td { background: var(--block-surface); }
 .kpi-sheet tfoot td { font-weight: 900; background: color-mix(in srgb, #4a7bd0 18%, var(--block-surface)); border-top: 2px solid #1f3864; border-bottom: 0; }
