@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/token";
 import { normalizeNik } from "@/lib/domain/normalize";
+import { OWNER_ONLY_PATHS } from "@/components/shell/nav";
 
 /** Paths a promotor account may open. */
 const PROMOTOR_OK = /^\/(soh\/?$|api\/auth\/logout$|api\/access-log$|api\/scan$)/;
@@ -23,8 +24,9 @@ export async function proxy(req: NextRequest) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Akun promotor hanya bisa membuka SOH" }, { status: 403 });
     return NextResponse.redirect(new URL("/soh", req.url));
   }
-  // the Markas AI scene file is owner only (the /markas page checks this too)
-  if (pathname.startsWith("/markas/")) {
+  // owner-only pages (Stock Ledger, Target Fokus, Administrasi, Reporting, System) and the Markas AI scene file
+  // (the /markas page checks this too): every other account goes back to Overview
+  if (pathname.startsWith("/markas/") || OWNER_ONLY_PATHS.test(pathname)) {
     const owner = (process.env.ADMIN_NIK ?? "").trim();
     if (!owner || session.role !== "admin" || session.nik !== (normalizeNik(owner) ?? owner)) return NextResponse.redirect(new URL("/home", req.url));
   }

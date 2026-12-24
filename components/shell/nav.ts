@@ -17,6 +17,7 @@ export interface NavLink {
 
 export interface NavGroup {
   label: string;
+  ownerOnly?: boolean; // the whole group: only the owner account (ADMIN_NIK) sees it
   icon: IconName;
   color: string;
   items: NavLink[];
@@ -40,7 +41,7 @@ export const NAV: NavEntry[] = [
       { href: "/qoala", label: "Qoala", icon: "shield", color: "text-emerald-400" },
       { href: "/incentive", label: "Est. Incentive", icon: "wallet", color: "text-cyan-400" },
       { href: "/soh", label: "SOH", icon: "package", color: "text-orange-400" },
-      { href: "/stock-ledger", label: "Stock Ledger", icon: "sheet", color: "text-teal-400" },
+      { href: "/stock-ledger", label: "Stock Ledger", icon: "sheet", color: "text-teal-400", ownerOnly: true },
       { href: "/so-acc", label: "SO Aksesoris", icon: "check", color: "text-amber-400" },
       { href: "/stokan", label: "Stokan", icon: "stokan", color: "text-slate-300" },
       { href: "/pricelist", label: "Price List", icon: "tag", color: "text-pink-400" },
@@ -51,6 +52,7 @@ export const NAV: NavEntry[] = [
   { href: "/promo", label: "Promo", icon: "tag", color: "text-amber-300" },
   {
     label: "Target Fokus",
+    ownerOnly: true,
     icon: "gauge",
     color: "text-violet-400",
     items: [
@@ -61,6 +63,7 @@ export const NAV: NavEntry[] = [
   },
   {
     label: "Administrasi",
+    ownerOnly: true,
     icon: "check",
     color: "text-orange-400",
     items: [
@@ -75,6 +78,7 @@ export const NAV: NavEntry[] = [
   { href: "/dra", label: "DRA Stok & Sales", icon: "package", color: "text-teal-300", adminOnly: true },
   {
     label: "Reporting",
+    ownerOnly: true,
     icon: "chart",
     color: "text-emerald-400",
     items: [
@@ -86,6 +90,7 @@ export const NAV: NavEntry[] = [
   },
   {
     label: "System",
+    ownerOnly: true,
     icon: "settings",
     color: "text-slate-400",
     items: [
@@ -95,6 +100,9 @@ export const NAV: NavEntry[] = [
     ],
   },
 ];
+
+/** Pages only the owner may open (menus above marked ownerOnly); others are sent back to Overview by the proxy. */
+export const OWNER_ONLY_PATHS = /^\/(stock-ledger|focus|mading|bnpl|petty-cash|checklist|upload|feedback|cx|weekly|weekly-reason|cutoff|access-log|settings)(\/|$)/;
 
 export const isGroup = (e: NavEntry): e is NavGroup => "items" in e;
 
