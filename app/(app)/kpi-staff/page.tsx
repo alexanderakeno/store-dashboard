@@ -38,7 +38,6 @@ const ratio = (a: number, b: number) => (b ? (a / b) * 100 : null);
 const SHEET_COLOR: Record<Group | "total", string> = { total: "#1f3864", Apple: "#3a3a3a", Android: "#4e8a3a", ACC: "#b8860b", VAS: "#7b3fa0" };
 /** Full rupiah like the sheet: 1.317.984.000 */
 const full = (v: number) => Math.round(v).toLocaleString("id-ID");
-
 /** Whole percent like the sheet: 44% */
 const SERVICE_HEAD = [
   { key: "cx", label: "CX", short: "CX", color: "#3d78c4" },
@@ -178,42 +177,6 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
                 <td className="n" data-g="total">{full(salesFoot.actual)}</td>
                 <td className="n p" data-g="total">{pct0(ratio(salesFoot.actual, salesFoot.target))}</td>
                 {salesFoot.byGroup.map((c) => [<td key={`${c.g}t`} className="n" data-g={c.g}>{full(c.target)}</td>, <td key={`${c.g}a`} className="n" data-g={c.g}>{full(c.actual)}</td>, <td key={`${c.g}p`} className="n p" data-g={c.g}>{pct0(ratio(c.actual, c.target))}</td>])}
-              </tr>
-            </tfoot>
-          </table>
-          {/* desktop too narrow for 17 columns: Target above Pencapaian in one cell, full numbers */}
-          <table className="s1c">
-            <thead>
-              <tr>
-                <th className="c-rank" rowSpan={2}>Rank</th>
-                <th className="c-name" rowSpan={2}>Nama Staff</th>
-                <th colSpan={2} style={{ background: SHEET_COLOR.total }}>TOTAL</th>
-                {GROUPS.map((g) => <th key={g} colSpan={2} style={{ background: SHEET_COLOR[g] }}>{GROUP_LABEL[g].toUpperCase()}</th>)}
-              </tr>
-              <tr className="sub">
-                {(["total", ...GROUPS] as const).map((g) => [<th key={`${g}v`}><span className="tg">Target</span><br />Pencapaian</th>, <th key={`${g}p`}>% Ach</th>])}
-              </tr>
-            </thead>
-            <tbody>
-              {sales.map((r, i) => (
-                <tr key={r.name}>
-                  <td className="c-rank n">{i + 1}</td>
-                  <td className="c-name">{r.name}</td>
-                  {[{ target: r.target, actual: r.actual, ach: r.ach, g: "total" }, ...r.byGroup].map((c) => [
-                    <td key={`${c.g}v`} className="n"><span className="tg">{full(c.target)}</span><br />{full(c.actual)}</td>,
-                    <td key={`${c.g}p`} className="n p">{pct0(c.ach)}</td>,
-                  ])}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td className="c-rank" />
-                <td className="c-name">TOTAL STAFF</td>
-                {[{ target: salesFoot.target, actual: salesFoot.actual, g: "total" }, ...salesFoot.byGroup].map((c) => [
-                  <td key={`${c.g}v`} className="n"><span className="tg">{full(c.target)}</span><br />{full(c.actual)}</td>,
-                  <td key={`${c.g}p`} className="n p">{pct0(ratio(c.actual, c.target))}</td>,
-                ])}
               </tr>
             </tfoot>
           </table>
