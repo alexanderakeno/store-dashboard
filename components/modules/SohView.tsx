@@ -154,7 +154,7 @@ const COLOR_18PRO = ["BLACK", "SILVER", "GLACIER", "BURGUNDY"];
 const IP18PRO = /^IPHONE 18 PRO( MAX)? (\d+)(GB|TB)\b\s*(.*)$/;
 
 /**
- * iPhone 18 Pro rows first, then 18 Pro Max; each by storage (256GB → 2TB), then colour Black → Silver → Glacier → Burgundy.
+ * iPhone 18 Pro rows first, then 18 Pro Max; each by colour Black → Silver → Glacier → Burgundy, then storage (256GB → 2TB).
  * Only those rows move, inside the slots they already take; every other row keeps its place.
  */
 function order18Pro(list: SohRow[]): SohRow[] {
@@ -175,7 +175,7 @@ function order18Pro(list: SohRow[]): SohRow[] {
     }
   });
   if (picked.length < 2) return list;
-  picked.sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.r.description.localeCompare(b.r.description));
+  picked.sort((a, b) => a.k[0] - b.k[0] || a.k[2] - b.k[2] || a.k[1] - b.k[1] || a.r.description.localeCompare(b.r.description));
   const out = [...list];
   slots.forEach((pos, i) => (out[pos] = picked[i].r));
   return out;
