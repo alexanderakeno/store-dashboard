@@ -149,6 +149,38 @@ function syncUrl(patch: Record<string, string | null>) {
 /** Rows rendered before "Tampilkan semua". */
 const ROW_LIMIT = 150;
 
+/** iPhone 18 Pro / Pro Max colour order on the SOH list. */
+const COLOR_18PRO = ["BLACK", "SILVER", "GLACIER", "BURGUNDY"];
+const IP18PRO = /^IPHONE 18 PRO( MAX)? (\d+)(GB|TB)\b\s*(.*)$/;
+
+/**
+ * iPhone 18 Pro rows first, then 18 Pro Max; each by storage (256GB → 2TB), then colour Black → Silver → Glacier → Burgundy.
+ * Only those rows move, inside the slots they already take; every other row keeps its place.
+ */
+function order18Pro(list: SohRow[]): SohRow[] {
+  const key = (r: SohRow) => {
+    const m = IP18PRO.exec(r.description.toUpperCase().replace(/\s+/g, " ").trim());
+    if (!m) return null;
+    const gb = Number(m[2]) * (m[3] === "TB" ? 1024 : 1);
+    const c = COLOR_18PRO.findIndex((x) => m[4].includes(x));
+    return [m[1] ? 1 : 0, gb, c < 0 ? COLOR_18PRO.length : c] as const;
+  };
+  const slots: number[] = [];
+  const picked: Array<{ r: SohRow; k: readonly [number, number, number] }> = [];
+  list.forEach((r, i) => {
+    const k = key(r);
+    if (k) {
+      slots.push(i);
+      picked.push({ r, k });
+    }
+  });
+  if (picked.length < 2) return list;
+  picked.sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.r.description.localeCompare(b.r.description));
+  const out = [...list];
+  slots.forEach((pos, i) => (out[pos] = picked[i].r));
+  return out;
+}
+
 export function SohView({ categories, packed, prices, accPrices, today = "", initialCat, initialSearch, initialType = "", initialSeries = "", priceLink = true, letters = [] }: { categories: string[]; packed: PackedSohRow[]; prices?: SkuPrices; accPrices?: AccPriceMap; today?: string; initialCat: string; initialSearch: string; initialType?: string; initialSeries?: string; priceLink?: boolean; letters?: ShownLetter[] }) {
   // rows arrive as compact tuples (≈ half the page payload of objects)
   const rows = useMemo(() => unpackSohRows(packed, categories), [packed, categories]);
@@ -194,11 +226,13 @@ export function SohView({ categories, packed, prices, accPrices, today = "", ini
   const inType = curType ? inCat.filter((r) => typeOf(r) === curType) : inCat;
   const seriesList = isSamsung(cat) && curType === "Phone" ? SAMSUNG_SERIES.filter((x) => inType.some((r) => samsungSeries(r.description) === x)) : [];
   const curSeries = seriesList.length > 1 && (seriesList as readonly string[]).includes(series) ? series : "Semua";
-  const shown = terms.length
-    ? rows.filter((r) => terms.every((t) => `${r.article} ${r.description}`.toUpperCase().includes(t)))
-    : curSeries !== "Semua"
-      ? inType.filter((r) => samsungSeries(r.description) === curSeries)
-      : inType;
+  const shown = order18Pro(
+    terms.length
+      ? rows.filter((r) => terms.every((t) => `${r.article} ${r.description}`.toUpperCase().includes(t)))
+      : curSeries !== "Semua"
+        ? inType.filter((r) => samsungSeries(r.description) === curSeries)
+        : inType,
+  );
   // "Semua" on Samsung phones: one block per series with its subtotal
   const groups: Array<{ label: string | null; rows: SohRow[] }> =
     !terms.length && seriesList.length > 1 && curSeries === "Semua"
