@@ -65,6 +65,11 @@ export interface MonthExtras {
   nm?: Tracker | null;
   /** "Total Try On" per staff from the summary block of `CX&GR Tracker` (manual input). */
   tryOn?: Record<string, number> | null;
+  /** "Total CX" / "Total GR" / "Total New Member" per staff from the same summary block.
+   *  The sheet owner sometimes types these directly, so they win over the daily grid on KPI Staff. */
+  cxSum?: Record<string, number> | null;
+  grSum?: Record<string, number> | null;
+  nmSum?: Record<string, number> | null;
   /** Manual mistake log of tab `Monitoring Staff`. */
   staffNotes?: StaffNote[] | null;
   promo: PromoBrand[] | null;

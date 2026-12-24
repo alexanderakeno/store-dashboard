@@ -26,6 +26,12 @@ function trackerTotal(t: Tracker | null | undefined, full: string, asOf: string)
   return t.days.filter((d) => d.date <= asOf).reduce((a, d) => a + (d.byStaff[col] ?? 0), 0);
 }
 
+/** Summary block value ("As of" table) when the sheet has one for this staff, else the daily grid total. */
+function serviceTotal(sum: Record<string, number> | null | undefined, t: Tracker | null | undefined, full: string, asOf: string): number {
+  const k = sum ? Object.keys(sum).find((s) => shortMatch(full, s)) : undefined;
+  return k ? sum![k] ?? 0 : trackerTotal(t, full, asOf);
+}
+
 function recordTotal(r: Record<string, number> | null | undefined, full: string): number {
   if (!r) return 0;
   const k = Object.keys(r).find((s) => shortMatch(full, s));
@@ -104,10 +110,10 @@ export default async function KpiStaffPage({ searchParams }: { searchParams: Sea
   const service = sales
     .map((r) => {
       const inv = r.invoices;
-      const cx = trackerTotal(ex.cx, r.name, p.asOf);
+      const cx = serviceTotal(ex.cxSum, ex.cx, r.name, p.asOf);
       const tryOn = recordTotal(ex.tryOn, r.name);
-      const gr = trackerTotal(ex.gr, r.name, p.asOf);
-      const nm = trackerTotal(ex.nm, r.name, p.asOf);
+      const gr = serviceTotal(ex.grSum, ex.gr, r.name, p.asOf);
+      const nm = serviceTotal(ex.nmSum, ex.nm, r.name, p.asOf);
       const ars = [ratio(cx, inv), ratio(gr, inv), ratio(nm, inv), ratio(tryOn, inv)].map((x) => x ?? 0);
       return { name: r.name, inv, cx, tryOn, gr, nm, ars, score: ars.reduce((a, b) => a + b, 0) / 4, mistakes: notes.filter((n) => shortMatch(r.name, n.name) || shortMatch(n.name, r.name)).length };
     })
