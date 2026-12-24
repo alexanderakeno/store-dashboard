@@ -68,7 +68,7 @@ export function Shell({ children, storeCode, storeName, userName, isAdmin, isOwn
       <Sidebar open={open} onClose={() => setOpen(false)} onCollapse={toggleCollapsed} storeCode={storeCode} storeName={storeName} isAdmin={isAdmin} isOwner={isOwner} isPromotor={isPromotor} />
       {open && <div className="sd-backdrop lg:hidden" onClick={() => setOpen(false)} />}
       <main className="sd-main">
-        <Header storeCode={storeCode} userName={userName} isAdmin={isAdmin} fixture={fixture} onMenu={() => setOpen(true)} collapsed={collapsed} onExpand={toggleCollapsed} />
+        <Header storeCode={storeCode} userName={userName} isAdmin={isAdmin} isOwner={isOwner} fixture={fixture} onMenu={() => setOpen(true)} collapsed={collapsed} onExpand={toggleCollapsed} />
         {children}
         <TableFit />
         <ScanPrice sohOnly={isPromotor} />
@@ -126,6 +126,7 @@ function Sidebar({ open, onClose, onCollapse, storeCode, storeName, isAdmin, isO
                 </Link>
               );
             }
+            if (entry.ownerOnly && !isOwner) return null;
             const items = entry.items.filter(visible);
             if (!items.length) return null;
             const isOpen = groups[entry.label] ?? !FOLDED.has(entry.label);
@@ -155,7 +156,7 @@ function Sidebar({ open, onClose, onCollapse, storeCode, storeName, isAdmin, isO
   );
 }
 
-function Header({ storeCode, userName, isAdmin, fixture, onMenu, collapsed, onExpand }: { storeCode: string; userName: string; isAdmin: boolean; fixture: boolean; onMenu: () => void; collapsed: boolean; onExpand: () => void }) {
+function Header({ storeCode, userName, isAdmin, isOwner, fixture, onMenu, collapsed, onExpand }: { storeCode: string; userName: string; isAdmin: boolean; isOwner: boolean; fixture: boolean; onMenu: () => void; collapsed: boolean; onExpand: () => void }) {
   const path = usePathname();
   const router = useRouter();
   const sp = useSearchParams();
@@ -240,7 +241,7 @@ function Header({ storeCode, userName, isAdmin, fixture, onMenu, collapsed, onEx
           <button type="button" className="sd-hbtn icon" onClick={toggleTheme} aria-label={dark ? "Mode terang" : "Mode gelap"} title={dark ? "Mode terang" : "Mode gelap"}>
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>
-          {isAdmin && (
+          {isOwner && (
             <Link prefetch={false} href={sp.get("m") ? `/upload?m=${sp.get("m")}#import` : "/upload#import"} className="sd-hbtn" title="Import Data Penjualan">
               <Upload className="size-4" />
               <span className="max-sm:hidden">Import</span>
