@@ -6,6 +6,7 @@ import { normalizeNik } from "@/lib/domain/normalize";
 import { clearFailures, loginBlocked, recordFailure } from "@/lib/auth/rateLimit";
 import { SESSION_COOKIE, cookieOptions, signSession } from "@/lib/auth/token";
 import { assertSameOrigin, handle, jsonBody } from "@/lib/http";
+import { BLOCKED_MESSAGE, isBlockedDevice } from "@/config/blockedDevices";
 
 export async function POST(req: Request) {
   return handle(async () => {
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
       if (!known) res.cookies.set(DEVICE_COOKIE, deviceId, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: DEVICE_COOKIE_MAX_AGE });
       return res;
     };
+
+    if (isBlockedDevice(known)) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
 
     const block = loginBlocked(ip, nik);
     if (block.blocked)
