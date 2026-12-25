@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/token";
 import { normalizeNik } from "@/lib/domain/normalize";
 import { OWNER_ONLY_PATHS } from "@/components/shell/nav";
+import { DEVICE_COOKIE } from "@/lib/domain/access";
+import { BLOCKED_MESSAGE, isBlockedDevice } from "@/config/blockedDevices";
 
 /** Paths a promotor account may open. */
 const PROMOTOR_OK = /^\/(soh\/?$|api\/auth\/logout$|api\/access-log$|api\/scan$)/;
@@ -9,6 +11,14 @@ const PROMOTOR_OK = /^\/(soh\/?$|api\/auth\/logout$|api\/access-log$|api\/scan$)
 /** Optimistic auth gate: every route except /login and the login API needs a valid session. */
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // blocked device (by its device code, whoever logs in on it): nothing opens, and its session is dropped
+  if (isBlockedDevice(req.cookies.get(DEVICE_COOKIE)?.value)) {
+    const res = pathname.startsWith("/api/")
+      ? NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 })
+      : new NextResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Akses diblokir</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f6f9;color:#0f172a"><div style="text-align:center;padding:24px"><h1 style="font-size:20px">Akses diblokir</h1><p style="color:#475569">${BLOCKED_MESSAGE}</p></div></body></html>`, { status: 403, headers: { "content-type": "text/html; charset=utf-8" } });
+    res.cookies.delete(SESSION_COOKIE);
+    return res;
+  }
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
   if (pathname === "/login") {
     return session ? NextResponse.redirect(new URL("/home", req.url)) : NextResponse.next();
