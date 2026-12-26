@@ -70,6 +70,7 @@ export const NAV: NavEntry[] = [
       { href: "/mading", label: "Mading", icon: "sheet", color: "text-sky-400" },
       { href: "/bnpl", label: "BNPL & Trade-In", icon: "card", color: "text-emerald-400" },
       { href: "/petty-cash", label: "Petty Cash", icon: "wallet", color: "text-amber-400", adminOnly: true },
+      { href: "/faktur-pajak", label: "Faktur Pajak", icon: "sheet", color: "text-lime-400", adminOnly: true },
       { href: "/checklist/spv", label: "Checklist Store - SPV", icon: "check", color: "text-teal-400" },
       { href: "/checklist/staff", label: "Checklist Store - Staff", icon: "check", color: "text-cyan-400" },
       { href: "/upload", label: "Data Upload", icon: "upload", color: "text-indigo-400" },
@@ -102,7 +103,7 @@ export const NAV: NavEntry[] = [
 ];
 
 /** Pages only the owner may open (menus above marked ownerOnly); others are sent back to Overview by the proxy. */
-export const OWNER_ONLY_PATHS = /^\/(stock-ledger|focus|mading|bnpl|petty-cash|checklist|upload|feedback|cx|weekly|weekly-reason|cutoff|access-log|settings)(\/|$)/;
+export const OWNER_ONLY_PATHS = /^\/(stock-ledger|focus|mading|bnpl|petty-cash|faktur-pajak|checklist|upload|feedback|cx|weekly|weekly-reason|cutoff|access-log|settings)(\/|$)/;
 
 export const isGroup = (e: NavEntry): e is NavGroup => "items" in e;
 
