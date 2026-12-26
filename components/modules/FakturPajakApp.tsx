@@ -76,7 +76,9 @@ export function FakturPajakApp({ storeCode, today, ai }: { storeCode: string; to
     setBusy("pdf");
     setErr("");
     try {
-      const title = name.replace(/\.pdf$/, "");
+      // from the form being built (right after an AI read the rendered `name` is still the old one)
+      const file = fpFileName(f.companyCode, f.invoiceNo, f.date);
+      const title = file.replace(/\.pdf$/, "");
       let bytes: Uint8Array | null = null;
       for (let li = 0; li < LEVELS.length; ) {
         const lv = LEVELS[li];
@@ -92,7 +94,7 @@ export function FakturPajakApp({ storeCode, today, ai }: { storeCode: string; to
       const b = bytes;
       setOut((o) => {
         if (o) URL.revokeObjectURL(o.url);
-        return { url: URL.createObjectURL(new Blob([b as BlobPart], { type: "application/pdf" })), size: b.length, name, stale: false };
+        return { url: URL.createObjectURL(new Blob([b as BlobPart], { type: "application/pdf" })), size: b.length, name: file, stale: false };
       });
     } catch (e) {
       setErr((e as Error).message);
