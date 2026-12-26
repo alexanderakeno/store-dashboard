@@ -15,14 +15,14 @@ const LEVELS = [
 ];
 const HEADER_KEY = "sd.pettyCash.header.v1";
 
-interface SrcPage { id: string; name: string; master: Blob; w: number; h: number; thumb: string; state: "wait" | "read" | "ok" | "skip" | "error"; msg?: string }
+export interface SrcPage { id: string; name: string; master: Blob; w: number; h: number; thumb: string; state: "wait" | "read" | "ok" | "skip" | "error"; msg?: string }
 
 interface PdfJsRender {
   getDocument(src: { data: Uint8Array }): { promise: Promise<{ numPages: number; getPage(n: number): Promise<{ getViewport(o: { scale: number }): { width: number; height: number }; render(o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> } }> }> };
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const kb = (n: number) => (n >= 1_000_000 ? `${(n / 1_048_576).toFixed(2)} MB` : `${Math.round(n / 1024)} KB`);
+export const kb = (n: number) => (n >= 1_000_000 ? `${(n / 1_048_576).toFixed(2)} MB` : `${Math.round(n / 1024)} KB`);
 
 function canvasOf(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -33,7 +33,7 @@ function canvasOf(w: number, h: number) {
 const toBlob = (c: HTMLCanvasElement, q: number) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Gagal mengompres gambar"))), "image/jpeg", q));
 
 /** Every page of the uploaded files → a high-quality JPEG "master" (≤ 2.4 MP), kept only in this tab. */
-async function readFiles(files: File[]): Promise<SrcPage[]> {
+export async function readFiles(files: File[]): Promise<SrcPage[]> {
   const out: SrcPage[] = [];
   const MASTER_PX = 2_400_000;
   const push = async (name: string, c: HTMLCanvasElement) => {
@@ -78,7 +78,7 @@ async function readFiles(files: File[]): Promise<SrcPage[]> {
 }
 
 /** Re-encode a master at a pixel budget + quality (optionally grayscale — receipts stay readable, ~30% smaller). */
-async function encode(p: SrcPage, px: number, q: number, gray: boolean): Promise<PcImage> {
+export async function encode(p: SrcPage, px: number, q: number, gray: boolean): Promise<PcImage> {
   const bmp = await createImageBitmap(p.master);
   const s = Math.min(1, Math.sqrt(px / (p.w * p.h)));
   const c = canvasOf(p.w * s, p.h * s);
@@ -89,7 +89,7 @@ async function encode(p: SrcPage, px: number, q: number, gray: boolean): Promise
   return { bytes: new Uint8Array(await b.arrayBuffer()), width: c.width, height: c.height };
 }
 
-async function base64(b: Blob): Promise<string> {
+export async function base64(b: Blob): Promise<string> {
   const u = await new Promise<string>((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result));
