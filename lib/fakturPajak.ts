@@ -17,7 +17,8 @@ Aturan:
 /** NPWP card page(s) first, then receipt pages (JPEG base64) → form fields. Nothing is stored. */
 export async function readNpwp(npwp: string[], receipts: string[]): Promise<FpRead> {
   const files = [...npwp, ...receipts].map((data) => ({ mime: "image/jpeg", data }));
-  const text = await askAiFiles(files, prompt(npwp.length, receipts.length), { maxTokens: 800 });
+  // no reply budget: keeps the short per-model timeout (~20 s), so a busy model is skipped quickly for the next one
+  const text = await askAiFiles(files, prompt(npwp.length, receipts.length));
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("AI tidak mengembalikan data");
   return normalizeRead(JSON.parse(m[0]));
