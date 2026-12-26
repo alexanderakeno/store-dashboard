@@ -1,5 +1,5 @@
 "use client";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import type { FpForm } from "@/lib/domain/fakturPajak";
 import type { PcImage } from "./pettyCashPdf";
 
@@ -20,7 +20,7 @@ const top = (v: number) => H - px(v);
  * Page 1: "Create New Customer Master Request Invoice Tax Form", same layout as the store's sheet.
  * Signature lines stay empty (signed by hand).
  */
-function drawForm(page: PDFPage, reg: PDFFont, bold: PDFFont, f: FpForm) {
+function drawForm(page: PDFPage, reg: PDFFont, bold: PDFFont, f: FpForm, sign: { name: string; img: PDFImage | null } | null) {
   const FS = 7.6;
   const text = (s: string, x: number, y: number, o: { font?: PDFFont; size?: number; color?: ReturnType<typeof rgb>; maxW?: number } = {}) => {
     const font = o.font ?? bold;
@@ -91,7 +91,13 @@ function drawForm(page: PDFPage, reg: PDFFont, bold: PDFFont, f: FpForm) {
 
   text("Submitted by,", LBL, 799);
   text("Approved by,", MID, 799);
-  text(`( ${f.companyCode} )`, LBL, 915, { font: reg });
+  text(`( ${sign?.name || f.companyCode} )`, LBL, 915, { font: reg });
+  // signature above the Sales Admin name, between "Submitted by," and the brackets
+  if (sign?.img) {
+    const h = px(92);
+    const w = Math.min(px(190), (h * sign.img.width) / sign.img.height);
+    page.drawImage(sign.img, { x: px(LBL + 8), y: top(897), width: w, height: (w * sign.img.height) / sign.img.width });
+  }
   text("(", VAL, 915, { font: reg });
   text(")", 400, 915, { font: reg });
   text("(", MID, 915, { font: reg });
@@ -123,15 +129,16 @@ async function imagePage(doc: PDFDocument, imgs: PcImage[]) {
   }
 }
 
-/** Form + one page per receipt photo + one page with the NPWP card(s). */
-export async function buildFakturPajakPdf(f: FpForm, receipts: PcImage[], npwp: PcImage[], title: string): Promise<Uint8Array> {
+/** Form + one page per receipt photo + one page with the NPWP card(s). `sign` = Sales Admin name (+ signature PNG). */
+export async function buildFakturPajakPdf(f: FpForm, receipts: PcImage[], npwp: PcImage[], title: string, sign: { name: string; png: Uint8Array | null } | null = null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setCreator("Store Dashboard");
   doc.setProducer("Store Dashboard");
   const reg = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  drawForm(doc.addPage([W, H]), reg, bold, f);
+  const img = sign?.png ? await doc.embedPng(sign.png) : null;
+  drawForm(doc.addPage([W, H]), reg, bold, f, sign ? { name: sign.name, img } : null);
   for (const r of receipts) await imagePage(doc, [r]);
   if (npwp.length) await imagePage(doc, npwp);
   return doc.save({ useObjectStreams: true });

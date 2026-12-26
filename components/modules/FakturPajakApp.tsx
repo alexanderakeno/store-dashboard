@@ -51,7 +51,7 @@ function Thumbs({ pages, onRemove, disabled }: { pages: SrcPage[]; onRemove: (id
   );
 }
 
-export function FakturPajakApp({ storeCode, today, ai }: { storeCode: string; today: string; ai: boolean }) {
+export function FakturPajakApp({ storeCode, today, ai, signer }: { storeCode: string; today: string; ai: boolean; signer: string }) {
   const empty: FpForm = { date: today, companyCode: storeCode, customerName: "", npwpNo: "", npwpName: "", address: "", city: "", postalCode: "", phone: "", invoiceNo: "" };
   const [form, setForm] = useState<FpForm>(empty);
   const [npwp, setNpwp] = useState<SrcPage[]>([]);
@@ -61,8 +61,17 @@ export function FakturPajakApp({ storeCode, today, ai }: { storeCode: string; to
   const [note, setNote] = useState("");
   const [out, setOut] = useState<{ url: string; size: number; name: string; stale: boolean } | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
+  // the owner's signature (owner-only API, kept in memory only) + whether to put it on the form
+  const [sig, setSig] = useState<Uint8Array | null>(null);
+  const [useSig, setUseSig] = useState(true);
+  useEffect(() => {
+    fetch("/api/faktur-pajak/signature", { cache: "no-store" })
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((b) => b && setSig(new Uint8Array(b)))
+      .catch(() => {});
+  }, []);
 
-  useEffect(() => setOut((o) => (o ? { ...o, stale: true } : o)), [form, npwp, receipts]);
+  useEffect(() => setOut((o) => (o ? { ...o, stale: true } : o)), [form, npwp, receipts, useSig]);
   useEffect(() => {
     const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
     idle(() => void loadPdfJs().catch(() => {}));
@@ -83,7 +92,7 @@ export function FakturPajakApp({ storeCode, today, ai }: { storeCode: string; to
       for (let li = 0; li < LEVELS.length; ) {
         const lv = LEVELS[li];
         const [ri, ni] = await Promise.all([Promise.all(rs.map((p) => encode(p, lv.px, lv.q, false))), Promise.all(np.map((p) => encode(p, lv.px, lv.q, false)))]);
-        bytes = await buildFakturPajakPdf(f, ri, ni, title);
+        bytes = await buildFakturPajakPdf(f, ri, ni, title, { name: signer, png: useSig ? sig : null });
         if (bytes.length <= MAX_PDF) break;
         const want = (lv.px * MAX_PDF * 0.9) / bytes.length;
         const jump = LEVELS.findIndex((x, k) => k > li && x.px <= want);
@@ -245,6 +254,9 @@ export function FakturPajakApp({ storeCode, today, ai }: { storeCode: string; to
           {input("Phone No. (opsional)", "phone")}
           {input("Date (form)", "date", { placeholder: "dd/mm/yyyy" })}
           {input("Company Code", "companyCode")}
+          <label className="flex items-end gap-2 pb-2 text-sm">
+            <input type="checkbox" checked={useSig} disabled={!sig} onChange={(e) => setUseSig(e.target.checked)} /> Tanda tangan {signer} di Sales Admin{!sig && " (belum termuat)"}
+          </label>
         </div>
         {note && <p className="mt-3 text-sm text-amber-700">{note}</p>}
       </section>
