@@ -15,6 +15,7 @@ import { loadPage, type SearchParams } from "@/lib/page";
 import { withQuery } from "@/lib/qs";
 import { Mtm } from "./Mtm";
 import { ProductDrill } from "@/components/modules/ProductDrill";
+import { RowDetail } from "@/components/modules/LobCompare";
 import { getMonthLines, type MonthSnapshot } from "@/lib/services/dashboard";
 import type { MonthEntry } from "@/lib/repositories";
 import { GROUPS, type Group, type SalesLine } from "@/types/domain";
@@ -597,7 +598,7 @@ function YearCard({ year, tone, qty, value, lob, lobV, need, growthQty, growthVa
   );
 }
 
-function MonthTable({ year, prevYear, cur, prev, upTo, deviceOnly = false }: { year: string; prevYear: string; cur: Map<string, SalesLine[]>; prev: Map<string, SalesLine[]>; upTo: string; deviceOnly?: boolean }) {
+function MonthTable({ year, prevYear, cur, prev, upTo, deviceOnly = false, nowM = "" }: { year: string; prevYear: string; cur: Map<string, SalesLine[]>; prev: Map<string, SalesLine[]>; upTo: string; deviceOnly?: boolean; nowM?: string }) {
   const pickLines = (lines?: SalesLine[]) => (lines ? (deviceOnly ? lines.filter((l) => l.type === "DEVICES") : lines) : undefined);
   const pick = (lines?: SalesLine[]) => (lines ? totals(pickLines(lines)!) : null);
   const dash = <span className="text-slate-400">—</span>;
@@ -634,6 +635,7 @@ function MonthTable({ year, prevYear, cur, prev, upTo, deviceOnly = false }: { y
                     cur={pickLines(fairOf.get(n)?.cur)}
                     prev={pickLines(fairOf.get(n)?.prev)}
                     prevFull={pickLines(prev.get(`${prevYear}-${n}`))}
+                    items={n === nowM}
                   />
                   {d && <span className="block text-[11px] font-semibold text-amber-600">tgl 1–{d}</span>}
                 </td>
@@ -665,7 +667,7 @@ const CMP_GROUPS: Array<{ key: string; label: string; f: (l: SalesLine) => boole
  * Month name → popup with the month split per category, last year vs this year on the same days
  * (the same numbers the row's Selisih & Growth use). Native popover: no client JS.
  */
-function MonthDetail({ id, label, year, prevYear, upTo, deviceOnly, cur, prev, prevFull }: { id: string; label: string; year: string; prevYear: string; upTo: number | null; deviceOnly: boolean; cur?: SalesLine[]; prev?: SalesLine[]; prevFull?: SalesLine[] }) {
+function MonthDetail({ id, label, year, prevYear, upTo, deviceOnly, cur, prev, prevFull, items = false }: { id: string; label: string; year: string; prevYear: string; upTo: number | null; deviceOnly: boolean; cur?: SalesLine[]; prev?: SalesLine[]; prevFull?: SalesLine[]; items?: boolean }) {
   if (!cur && !prev) return <>{label}</>;
   const sum = (ls: SalesLine[] | undefined, f: (l: SalesLine) => boolean) => (ls ? totals(ls.filter(f)) : null);
   const empty = (t: ReturnType<typeof totals> | null) => !t || (t.sales === 0 && t.qty === 0);
@@ -692,7 +694,19 @@ function MonthDetail({ id, label, year, prevYear, upTo, deviceOnly, cur, prev, p
           </div>
           {rows.map((r) => (
             <div key={r.key} className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-start gap-x-2 border-t sm:gap-x-3 border-slate-200 px-3 py-2 tabular-nums dark:border-slate-700 ${r.key === "Total" ? "bg-slate-50 font-black dark:bg-slate-800/40" : ""}`}>
-              <span className="min-w-0 font-bold">{r.key === "ACC" && !deviceOnly ? <><span className="sm:hidden">ACC</span><span className="max-sm:hidden">{r.label}</span></> : r.label}</span>
+              <span className="min-w-0 font-bold">
+                {(() => {
+                  const name = r.key === "ACC" && !deviceOnly ? <><span className="sm:hidden">ACC</span><span className="max-sm:hidden">{r.label}</span></> : r.label;
+                  // item lists only for the running month (one month of lines; every month would make the page heavy)
+                  if (!items || r.key === "Total") return name;
+                  return (
+                    <>
+                      <button type="button" popoverTarget={`${id}-${r.key}`} className="text-left font-bold text-blue-600 underline-offset-2 hover:underline">{name} ›</button>
+                      <RowDetail id={`${id}-${r.key}`} label={`Barang terjual · ${r.label} · ${label} ${year} vs ${prevYear}${upTo ? ` (tgl 1–${upTo})` : ""}`} wb={`${label} ${year}`} wa={`${label} ${prevYear}`} lb={(cur ?? []).filter(r.f)} la={prev ? prev.filter(r.f) : null} none={`Data ${prevYear} belum ada.`} />
+                    </>
+                  );
+                })()}
+              </span>
               <span className="w-[4.6rem] text-right sm:w-24">
                 {r.a ? <>{rpc(r.a.sales)}<span className="block text-[11px] font-normal text-slate-400">{num(r.a.qty)} unit</span></> : dash}
                 {upTo && r.full && <span className="block text-[11px] font-normal text-slate-400">sebulan {rpc(r.full.sales)}</span>}
@@ -709,7 +723,7 @@ function MonthDetail({ id, label, year, prevYear, upTo, deviceOnly, cur, prev, p
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-slate-500">{deviceOnly ? "Device = tipe produk DEVICES. Jam tangan Samsung/Xiaomi & AirPods tercatat di grup ACC." : "AirPods masuk Accessories/ACC (sama seperti di Overview)."}</p>
+        <p className="mt-3 text-xs text-slate-500">{deviceOnly ? "Device = tipe produk DEVICES (VAS tidak termasuk device; lihat di tabel All Sales). Jam tangan Samsung/Xiaomi & AirPods tercatat di grup ACC." : "AirPods masuk Accessories/ACC (sama seperti di Overview)."}{items ? " Klik nama grup untuk daftar barang yang terjual." : ""}</p>
       </div>
     </>
   );
@@ -729,11 +743,11 @@ async function Compare({ snap, months }: { snap: MonthSnapshot; months: MonthEnt
       <div className="space-y-6">
         <div>
           <p className="mb-2 text-sm font-black text-slate-700">All Sales</p>
-          <MonthTable year={year} prevYear={prevYear} cur={cur} prev={prev} upTo="12" />
+          <MonthTable year={year} prevYear={prevYear} cur={cur} prev={prev} upTo="12" nowM={snap.month.slice(5)} />
         </div>
         <div>
           <p className="mb-2 text-sm font-black text-slate-700">Device Only</p>
-          <MonthTable year={year} prevYear={prevYear} cur={cur} prev={prev} upTo="12" deviceOnly />
+          <MonthTable year={year} prevYear={prevYear} cur={cur} prev={prev} upTo="12" deviceOnly nowM={snap.month.slice(5)} />
         </div>
       </div>
       {prev.size === 0 && <p className="mt-3 text-xs text-slate-500">Data {prevYear} belum ada di aplikasi. Upload Merchandise Report {prevYear} per bulan di Data Upload → Import Data Penjualan agar kolom {prevYear} terisi.</p>}
@@ -742,7 +756,7 @@ async function Compare({ snap, months }: { snap: MonthSnapshot; months: MonthEnt
   );
 }
 
-type YoyRow = { label: string; a: { v: number; q: number }; b: { v: number; q: number }; full: number; strong?: boolean; note?: string };
+type YoyRow = { label: string; a: { v: number; q: number }; b: { v: number; q: number }; full: number; strong?: boolean; note?: string; f?: (l: SalesLine) => boolean };
 
 /**
  * This month vs the same month last year, same day range (1 → last data day), per group, Apple LOB
@@ -753,7 +767,7 @@ function YoyDetail({ snap, ly, lyMonth }: { snap: MonthSnapshot; ly: SalesLine[]
   const lyRange = ly.filter((l) => l.date.slice(8) <= day);
   const cur = snap.lines;
   const sum = (ls: SalesLine[], f: (l: SalesLine) => boolean) => ls.filter(f).reduce((a, l) => ({ v: a.v + l.amount, q: a.q + (l.countsInQty ? l.qty : 0) }), { v: 0, q: 0 });
-  const row = (label: string, f: (l: SalesLine) => boolean, extra: Partial<YoyRow> = {}): YoyRow => ({ label, a: sum(lyRange, f), b: sum(cur, f), full: sum(ly, f).v, ...extra });
+  const row = (label: string, f: (l: SalesLine) => boolean, extra: Partial<YoyRow> = {}): YoyRow => ({ label, a: sum(lyRange, f), b: sum(cur, f), full: sum(ly, f).v, f, ...extra });
   const groups: YoyRow[] = [
     row("Total", () => true, { strong: true }),
     row("Apple", (l) => l.group === "Apple"),
@@ -766,20 +780,34 @@ function YoyDetail({ snap, ly, lyMonth }: { snap: MonthSnapshot; ly: SalesLine[]
   const android: YoyRow[] = brands
     .map((b) => row(b, (l) => l.group === "Android" && (l.lob ?? "Lainnya") === b))
     .sort((x, y) => y.a.v + y.b.v - (x.a.v + x.b.v));
+  // VAS per provider (Qoala, Telkomsel, …), like Android per brand
+  const providers = [...new Set([...lyRange, ...cur].filter((l) => l.group === "VAS").map((l) => l.vasProvider || "Lainnya"))];
+  const vas: YoyRow[] = providers
+    .map((pv) => row(pv, (l) => l.group === "VAS" && (l.vasProvider || "Lainnya") === pv))
+    .sort((x, y) => y.a.v + y.b.v - (x.a.v + x.b.v));
   const lyLabel = monthShort(lyMonth);
   const nowLabel = monthShort(snap.month);
+  const yoyId = (t: string, l: string) => `yoy-${t}-${l}`.replace(/[^a-zA-Z0-9_-]+/g, "-");
   const Table = ({ title, rows }: { title: string; rows: YoyRow[] }) => (
     <div>
       <p className="mb-2 text-sm font-black text-slate-700">{title}</p>
       <div className="sd-table-wrap">
         <table className="sd-table sd-table-compact">
           <thead>
-            <tr><th>{title === "Per Grup" ? "Grup" : title === "Apple per LOB" ? "LOB" : "Brand"}</th><th className="n">{lyLabel}</th><th className="n">{nowLabel}</th><th className="n max-sm:hidden">Growth</th><th className="n max-sm:hidden">Full {lyLabel}</th></tr>
+            <tr><th>{title === "Per Grup" ? "Grup" : title === "Apple per LOB" ? "LOB" : title === "VAS per Provider" ? "Provider" : "Brand"}</th><th className="n">{lyLabel}</th><th className="n">{nowLabel}</th><th className="n max-sm:hidden">Growth</th><th className="n max-sm:hidden">Full {lyLabel}</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.label} className={r.strong ? "font-black" : undefined}>
-                <td className="font-bold">{r.label}{r.note && <span className="ml-1 text-[11px] font-semibold text-slate-400">({r.note})</span>}</td>
+                <td className="font-bold">
+                  {r.f ? (
+                    <>
+                      <button type="button" popoverTarget={yoyId(title, r.label)} className="text-left font-bold text-blue-600 underline-offset-2 hover:underline">{r.label} ›</button>
+                      <RowDetail id={yoyId(title, r.label)} label={`Barang terjual · ${r.label} · ${nowLabel} vs ${lyLabel} (tgl 1–${Number(day)})`} wb={nowLabel} wa={lyLabel} lb={cur.filter(r.f)} la={lyRange.filter(r.f)} none={`Data ${lyLabel} belum ada.`} />
+                    </>
+                  ) : r.label}
+                  {r.note && <span className="ml-1 text-[11px] font-semibold text-slate-400">({r.note})</span>}
+                </td>
                 <td className="n">{rpc(r.a.v)}<div className="text-[11px] font-normal text-slate-400">{num(r.a.q)} unit</div></td>
                 <td className="n">
                   {rpc(r.b.v)}
@@ -801,6 +829,7 @@ function YoyDetail({ snap, ly, lyMonth }: { snap: MonthSnapshot; ly: SalesLine[]
         <Table title="Per Grup" rows={groups} />
         <Table title="Apple per LOB" rows={apple} />
         {android.length > 0 && <Table title="Android per Brand" rows={android} />}
+        {vas.length > 0 && <Table title="VAS per Provider" rows={vas} />}
       </div>
     </Panel>
   );
