@@ -33,7 +33,7 @@ function itemsOf(lines: SalesLine[]) {
 }
 
 /** One period's list in the pop-up. */
-function PeriodList({ title, lines }: { title: string; lines: SalesLine[] | null }) {
+function PeriodList({ title, lines, none = "Belum ada week sebelumnya." }: { title: string; lines: SalesLine[] | null; none?: string }) {
   const items = lines ? itemsOf(lines) : [];
   const qty = items.reduce((t, x) => t + x.q, 0);
   const value = items.reduce((t, x) => t + x.v, 0);
@@ -56,14 +56,14 @@ function PeriodList({ title, lines }: { title: string; lines: SalesLine[] | null
           ))}
         </ul>
       ) : (
-        <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500 dark:bg-slate-800/40">{lines ? "Tidak ada penjualan." : "Belum ada week sebelumnya."}</p>
+        <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500 dark:bg-slate-800/40">{lines ? "Tidak ada penjualan." : none}</p>
       )}
     </section>
   );
 }
 
 /** Pop-up of one row: the items of this period and of the previous one, each in its own list. */
-function RowDetail({ id, label, wb, wa, lb, la }: { id: string; label: string; wb: string; wa: string; lb: SalesLine[]; la: SalesLine[] | null }) {
+export function RowDetail({ id, label, wb, wa, lb, la, none }: { id: string; label: string; wb: string; wa: string; lb: SalesLine[]; la: SalesLine[] | null; none?: string }) {
   return (
     <div id={id} popover="auto" className="m-auto max-h-[85dvh] w-[min(94vw,820px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 text-left text-slate-900 shadow-2xl backdrop:bg-slate-900/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
       <div className="mb-3 flex items-start justify-between gap-3">
@@ -72,7 +72,7 @@ function RowDetail({ id, label, wb, wa, lb, la }: { id: string; label: string; w
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <PeriodList title={wb} lines={lb} />
-        <PeriodList title={wa} lines={la} />
+        <PeriodList title={wa} lines={la} none={none} />
       </div>
     </div>
   );
