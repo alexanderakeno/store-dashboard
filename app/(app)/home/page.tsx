@@ -766,6 +766,11 @@ function YoyDetail({ snap, ly, lyMonth }: { snap: MonthSnapshot; ly: SalesLine[]
   const android: YoyRow[] = brands
     .map((b) => row(b, (l) => l.group === "Android" && (l.lob ?? "Lainnya") === b))
     .sort((x, y) => y.a.v + y.b.v - (x.a.v + x.b.v));
+  // VAS per provider (Qoala, Telkomsel, …), like Android per brand
+  const providers = [...new Set([...lyRange, ...cur].filter((l) => l.group === "VAS").map((l) => l.vasProvider || "Lainnya"))];
+  const vas: YoyRow[] = providers
+    .map((pv) => row(pv, (l) => l.group === "VAS" && (l.vasProvider || "Lainnya") === pv))
+    .sort((x, y) => y.a.v + y.b.v - (x.a.v + x.b.v));
   const lyLabel = monthShort(lyMonth);
   const nowLabel = monthShort(snap.month);
   const Table = ({ title, rows }: { title: string; rows: YoyRow[] }) => (
@@ -774,7 +779,7 @@ function YoyDetail({ snap, ly, lyMonth }: { snap: MonthSnapshot; ly: SalesLine[]
       <div className="sd-table-wrap">
         <table className="sd-table sd-table-compact">
           <thead>
-            <tr><th>{title === "Per Grup" ? "Grup" : title === "Apple per LOB" ? "LOB" : "Brand"}</th><th className="n">{lyLabel}</th><th className="n">{nowLabel}</th><th className="n max-sm:hidden">Growth</th><th className="n max-sm:hidden">Full {lyLabel}</th></tr>
+            <tr><th>{title === "Per Grup" ? "Grup" : title === "Apple per LOB" ? "LOB" : title === "VAS per Provider" ? "Provider" : "Brand"}</th><th className="n">{lyLabel}</th><th className="n">{nowLabel}</th><th className="n max-sm:hidden">Growth</th><th className="n max-sm:hidden">Full {lyLabel}</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -801,6 +806,7 @@ function YoyDetail({ snap, ly, lyMonth }: { snap: MonthSnapshot; ly: SalesLine[]
         <Table title="Per Grup" rows={groups} />
         <Table title="Apple per LOB" rows={apple} />
         {android.length > 0 && <Table title="Android per Brand" rows={android} />}
+        {vas.length > 0 && <Table title="VAS per Provider" rows={vas} />}
       </div>
     </Panel>
   );
