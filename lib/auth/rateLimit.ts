@@ -2,10 +2,11 @@ import "server-only";
 
 /**
  * Login attempt limiter (per serverless instance). Failed attempts only.
- * Limits: 5 per IP+NIK and 20 per IP within 15 minutes.
+ * Limits: 10 per IP+NIK and 200 per IP within 15 minutes. The per-IP cap is high on purpose: every promotor on the
+ * store Wi-Fi shares one public IP, so a low cap locked out devices that never typed a wrong password.
  */
 const WINDOW_MS = 15 * 60 * 1000;
-const LIMITS = { pair: 5, ip: 20 };
+const LIMITS = { pair: 10, ip: 200 };
 
 const g = globalThis as unknown as { __loginFails?: Map<string, number[]> };
 const fails: Map<string, number[]> = (g.__loginFails ??= new Map());
