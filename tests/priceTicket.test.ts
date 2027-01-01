@@ -187,3 +187,28 @@ test("audit: MatePad SE 11\" (2026 rows) and Galaxy Tab S10 Lite templates find 
   assert.deepEqual(names("huawei-01"), ['HUAWEI MATEPAD SE 11" 4/128GB 2026', 'HUAWEI MATEPAD SE 11" 8/128GB 2026']);
   assert.equal(names("samsung-10")[0], "GALAXY TAB S10 LITE 6/128GB WIFI");
 });
+
+test("audit: Samsung instalments follow the price of their variant", () => {
+  const tpl = (id: string) => TICKET_TEMPLATES.find((t) => t.id === id)!;
+  for (const n of ["01", "04", "09", "11", "12", "13", "20", "21", "22", "23", "24", "25", "26", "29"]) {
+    const t = tpl(`samsung-${n}`);
+    const per = t.slots.filter((s) => !isTextSlot(s) && s.per) as TicketSlot[];
+    assert.ok(per.length > 0, t.id);
+    for (const s of per) {
+      assert.ok(t.slots.some((x) => !isTextSlot(x) && !x.per && x.key === s.key), `${t.id} ${s.key}: linked price`);
+      assert.ok(s.x < s.maxRight && s.H > 10 && s.sup.h > 5, t.id);
+    }
+  }
+  const s26 = tpl("samsung-11").slots.filter((s) => !isTextSlot(s) && s.per);
+  assert.deepEqual(s26.map((s) => resolveSlot(s, [row("GALAXY S26 12/256GB", 16499000, 14499000), row("GALAXY S26 12/512GB", 19499000)]).price), [604125, 812458]);
+});
+
+test("audit: iPhone 16 full price sits in the price column, clear of the spec list; MacBook Neo keeps its heading", () => {
+  const t = APPLE_TEMPLATES.find((x) => x.name === "iPhone 16")!;
+  const price = t.slots[1] as TextSlot;
+  assert.ok(price.y < 340 && price.x > 1200);
+  const neo = APPLE_TEMPLATES.find((x) => x.name === "MacBook Neo")!;
+  assert.ok(neo.slots[0].erase[0][1] >= 200);
+  // the two iPhone 18 Pro price groups print their own colours
+  for (const n of ["iPhone 18 Pro", "iPhone 18 Pro Max"]) assert.equal(new Set(APPLE_TEMPLATES.filter((x) => x.name.startsWith(`${n} (`)).map((x) => x.image)).size, 2, n);
+});
